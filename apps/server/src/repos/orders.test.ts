@@ -3,7 +3,7 @@ import type { Order } from '@central/core';
 import { createDb } from '../db.js';
 import { migrate } from '../migrate.js';
 import {
-  StaleOrder, activeOrders, expiredOffers, getOrder, insertOrder, recentAddressesByPhone, transitionOrder,
+  StaleOrder, activeOrders, dueScheduled, expiredOffers, getOrder, insertOrder, ordersBetween, recentAddressesByPhone, transitionOrder,
 } from './orders.js';
 
 const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
@@ -76,5 +76,25 @@ describe('orders repo', () => {
     const r = await recentAddressesByPhone(sql, '1');
     expect(r.map(x => x.address)).toEqual(['B', 'A']);
     expect(r[0]!.pickup).toEqual({ lat: 1, lon: 2 });
+  });
+
+  it('ordersBetween includes finished, cancelled in range and all scheduled', async () => {
+    const at = (m: number) => new Date(T0.getTime() + m * 60_000);
+    const from = at(0), to = at(60);
+    const fin = mk({ status: 'finished', createdAt: at(-120), finishedAt: at(10) });
+    const sched = mk({ status: 'scheduled', createdAt: at(-300), scheduledAt: at(500) });
+    const canc = mk({ createdAt: at(-90) });
+    const old = mk({ status: 'finished', createdAt: at(-120), finishedAt: at(-30) });
+    for (const o of [fin, sched, canc, old]) await insertOrder(sql, o, 'x');
+    await transitionOrder(sql, canc.id, { type: 'cancel', reason: 'x' }, at(20), 'x');
+    expect((await ordersBetween(sql, from, to)).map(o => o.id).sort()).toEqual([fin.id, sched.id, canc.id].sort());
+  });
+
+  it('dueScheduled respects lead time', async () => {
+    const at = (m: number) => new Date(T0.getTime() + m * 60_000);
+    const a = mk({ status: 'scheduled', scheduledAt: at(15) });
+    const b = mk({ status: 'scheduled', scheduledAt: at(16) });
+    await insertOrder(sql, a, 'x'); await insertOrder(sql, b, 'x');
+    expect((await dueScheduled(sql, T0, 15)).map(o => o.id)).toEqual([a.id]);
   });
 });

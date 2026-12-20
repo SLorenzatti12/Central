@@ -80,7 +80,11 @@ export async function dueScheduled(sql: Sql, now: Date, leadMin: number): Promis
 }
 
 export async function ordersBetween(sql: Sql, from: Date, to: Date): Promise<Order[]> {
-  const rows = await sql`select * from orders where created_at >= ${from} and created_at < ${to} order by created_at`;
+  const rows = await sql`select * from orders where (created_at >= ${from} and created_at < ${to})
+      or (finished_at >= ${from} and finished_at < ${to})
+      or (cancelled_at >= ${from} and cancelled_at < ${to})
+      or status = 'scheduled'
+    order by created_at`;
   return rows.map(toOrder);
 }
 
