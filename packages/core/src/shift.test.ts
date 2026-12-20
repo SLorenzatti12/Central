@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest';
+import { summarizeShift } from './shift.js';
+import type { Order } from './types.js';
+
+const from = new Date('2026-01-01T00:00:00Z');
+const to = new Date('2026-01-02T00:00:00Z');
+const d = (h: number) => new Date(from.getTime() + h * 3_600_000);
+const mk = (p: Partial<Order> = {}): Order => ({
+  id: 'o', status: 'finished', address: 'x', pickup: { lat: 0, lon: 0 }, observation: null, filters: [],
+  payment: 'cash', prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: null,
+  offerDeadline: null, everManual: false, createdAt: d(1), finishedAt: d(2), cancelReason: null, ...p,
+});
+
+describe('summarizeShift', () => {
+  it('summary splits auto and manual', () => {
+    const s = summarizeShift([
+      mk(), mk({ everManual: true }), mk({ everManual: true }),
+      mk({ finishedAt: to }), mk({ finishedAt: from }),
+      mk({ status: 'cancelled', finishedAt: null }), mk({ status: 'cancelled', finishedAt: null, createdAt: d(30) }),
+    ], from, to);
+    expect(s.finishedAuto).toBe(2); // d(2) and finishedAt === from (inclusive)
+    expect(s.finishedManual).toBe(2);
+    expect(s.cancelled).toBe(1);
+  });
+  it('summary lists pending scheduled sorted', () => {
+    const s = summarizeShift([
+      mk({ id: 'b', status: 'scheduled', scheduledAt: d(20), finishedAt: null, observation: 'n' }),
+      mk({ id: 'a', status: 'scheduled', scheduledAt: d(10), finishedAt: null }),
+    ], from, to);
+    expect(s.scheduledPending).toEqual([
+      { id: 'a', scheduledAt: d(10), address: 'x', observation: null },
+      { id: 'b', scheduledAt: d(20), address: 'x', observation: 'n' },
+    ]);
+  });
+});
