@@ -104,6 +104,17 @@ describe('SimDriver', () => {
     d.stop();
   });
 
+  it('loiters at a central that sits ~45 m off the road where the route ends', async () => {
+    const p = { lat: -31.5 + 0.1 * 0.14, lon: -62.16 + 0.1 * 0.16 };
+    const d = new SimDriver({ baseUrl: 'http://x', username: 'u', password: 'p', rng: () => 0.1, osrmUrl: 'http://osrm', central: { lat: p.lat + 0.0004, lon: p.lon },
+      behavior: { accept: 0, reject: 0, ignore: 1, dropPerHour: 0 }, wsFactory: () => new FakeWs(), fetchImpl: fakeFetch });
+    await d.start(); await vi.advanceTimersByTimeAsync(11_000);
+    const n = urls.length;
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(urls.length).toBe(n); // sigue quieto: contó como llegada
+    d.stop();
+  });
+
   it('reconnects after drop', async () => {
     const s = setup({ dropPerHour: 1e6 }); await boot(s);
     await vi.advanceTimersByTimeAsync(11_000); // un fix: corta

@@ -158,8 +158,8 @@ export class SimDriver {
       this.mode = { k: 'trip', orderId: m.orderId };
       this.after((5 + this.o.rng() * 15) * 60_000, () => this.finish(m.orderId));
       await this.goTo(randomPoint(this.o.rng));
-    } else if (m.k === 'idle' && metersBetween(this.pos, this.central) < 30) {
-      // En la central: se queda quieto 3–15 min (así entra y se sostiene en la fila).
+    } else if (m.k === 'idle' && metersBetween(this.pos, this.central) < 60) {
+      // En la central (60 m: OSRM ajusta el destino a la calle, a veces a ~35 m del punto): se queda quieto 3–15 min (así entra y se sostiene en la fila).
       this.loitering = true;
       this.after((3 + this.o.rng() * 12) * 60_000, () => { if (this.loitering) { this.loitering = false; void this.goTo(randomPoint(this.o.rng)); } });
     } else await this.goTo(this.o.rng() < 0.2 ? this.central : randomPoint(this.o.rng));

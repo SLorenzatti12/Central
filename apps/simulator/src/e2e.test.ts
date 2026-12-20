@@ -34,9 +34,7 @@ describe('simulador de punta a punta', () => {
     try { await fetch(`${OSRM_URL}/route/v1/driving/-62.07,-31.43;-62.08,-31.44`); }
     catch { throw new Error(`OSRM no responde en ${OSRM_URL}: levantarlo con "docker compose up -d osrm" (OSRM_URL/OSRM_PORT=5001 en macOS)`); }
 
-    // La central se apoya sobre una calle: el chofer espera donde OSRM lo deja (a >30 m del punto crudo no "llega").
-    const [lon, lat] = ((await (await fetch(`${OSRM_URL}/nearest/v1/driving/${CENTER.lon},${CENTER.lat}`)).json()) as { waypoints: { location: [number, number] }[] }).waypoints[0]!.location;
-    const central = { lat, lon };
+    const central = CENTER;
 
     await migrate(sql);
     await sql`truncate order_events, orders, sanctions, rejections, messages, shift_closures, places, sessions, driver_vehicles, drivers, vehicles, operators, config cascade`;
@@ -83,9 +81,22 @@ describe('simulador de punta a punta', () => {
       if (init?.method === 'POST' && String(url).endsWith('/orders') && r.status === 201) created++;
       return r;
     };
+
+    // Determinista: con la fila ocupada, un pedido en persona explícito (antes del azar) debe ofrecerse a un móvil que estaba en ella.
+    const ready = () => a.fleet.queue().some(e => { const m = a.fleet.get(e.driverId); return !!m && m.connected && !m.pendingOfferOrderId && !a.hub.view(m).sanctioned; });
+    for (let t = 0; !ready(); t += 100) {
+      if (t > 30_000) throw new Error('Ningún móvil quedó elegible en la fila de la central en 30 s');
+      await sleep(100);
+    }
+    const explicit = await fetch(`${baseUrl}/orders`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ address: 'Central (explícito)', pickup: central, filters: [], payment: 'cash', prepaid: false, channel: 'in_person' }),
+    });
+    expect(explicit.status).toBe(201);
+    const explicitId = ((await explicit.json()) as { id: string }).id;
+    created++;
     // Arranca 03:00 para que el pico x4 del perfil busy caiga dentro de la ventana.
     stopOrders = startOrderGenerator({ baseUrl, token, rng: mulberry32(7), profile: 'busy', central, startMinutes: 3 * 60, inPersonShare: 0.3, clock, fetchImpl: countingFetch, onError: e => errors.push(e) });
-
     await sleep(SIM_MINUTES * 60_000 / K);
     stopOrders(); sims.forEach(s => s.stop());
     await sleep(500); // deja terminar POST/despachos en vuelo
@@ -113,7 +124,7 @@ describe('simulador de punta a punta', () => {
       const seq = events.filter(e => e.order_id === o.id && FLOW.includes(e.type)).map(e => e.type);
       expect(seq.slice(-5), o.id).toEqual(FLOW);
     }
-    expect(inPersonFromQueue).toBeGreaterThan(0);
+    expect(offers.filter(o => o.orderId === explicitId && o.inQueue).length).toBeGreaterThan(0);
     expect(autoSanctions).toBeGreaterThan(0);
   }, 120_000);
 });
