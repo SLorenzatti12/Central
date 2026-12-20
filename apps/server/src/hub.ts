@@ -18,6 +18,8 @@ export class Hub {
   private offers = new Map<string, Extract<ToDriver, { t: 'offer' }>>();
   private sanctions: Sanction[] = [];
   private handler: DriverHandler | null = null;
+  // Cola por chofer: el mensaje N+1 no se procesa hasta que termine el N (sobrevive a reconexiones).
+  private chains = new Map<string, Promise<void>>();
 
   constructor(private app: FastifyInstance, private fleet: Fleet) {}
 
@@ -43,14 +45,20 @@ export class Hub {
 
   /** Logout del chofer: sale de la flota y de la fila, y se cierra su socket. */
   removeDriver(driverId: string): void {
-    this.fleet.remove(driverId); this.offers.delete(driverId);
+    this.fleet.remove(driverId); this.offers.delete(driverId); this.chains.delete(driverId);
     const ws = this.drivers.get(driverId); this.drivers.delete(driverId);
     ws?.close(4001, 'logout');
     this.toOperators({ t: 'movil_gone', driverId });
     this.toOperators({ t: 'queue', queue: this.fleet.queue() });
   }
 
-  private pushMovil(driverId: string, queueChanged = false): void {
+  /** Recarga la caché de sanciones vigentes (MovilView.sanctioned) desde la DB. */
+  async refreshSanctions(): Promise<Sanction[]> {
+    this.sanctions = await activeSanctions(this.app.deps.sql, this.now());
+    return this.sanctions;
+  }
+
+  pushMovil(driverId: string, queueChanged = false): void {
     const m = this.fleet.get(driverId);
     if (m) this.toOperators({ t: 'movil', movil: this.view(m) });
     if (queueChanged) this.toOperators({ t: 'queue', queue: this.fleet.queue() });
@@ -58,7 +66,7 @@ export class Hub {
 
   private async snapshot(ws: WebSocket): Promise<void> {
     const now = this.now();
-    this.sanctions = await activeSanctions(this.app.deps.sql, now);
+    await this.refreshSanctions();
     const orders = await activeOrders(this.app.deps.sql, now);
     this.send(ws, { t: 'snapshot', moviles: this.fleet.list().map(m => this.view(m)), orders, queue: this.fleet.queue(), sanctions: this.sanctions });
   }
@@ -88,7 +96,7 @@ export class Hub {
 
     if (auth.kind !== 'driver') {
       this.operators.add(socket);
-      await this.snapshot(socket);
+      try { await this.snapshot(socket); } catch (e) { this.operators.delete(socket); throw e; }
       return { onMessage: async () => {}, onClose: () => { this.operators.delete(socket); } };
     }
 
@@ -104,7 +112,12 @@ export class Hub {
     const offer = this.offers.get(id);
     if (movil.pendingOfferOrderId && offer?.orderId === movil.pendingOfferOrderId) this.send(socket, offer);
     return {
-      onMessage: async s => { try { await this.handleDriver(id, s); } catch (e) { this.app.log.error(e); } },
+      onMessage: s => {
+        const p = (this.chains.get(id) ?? Promise.resolve())
+          .then(() => this.handleDriver(id, s)).catch(e => { this.app.log.error(e); });
+        this.chains.set(id, p);
+        return p;
+      },
       onClose: () => {
         if (this.drivers.get(id) !== socket) return; // reemplazado o logout: no tocar al socket nuevo
         this.drivers.delete(id); this.fleet.disconnect(id); this.pushMovil(id);

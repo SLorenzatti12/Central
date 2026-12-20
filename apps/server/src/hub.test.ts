@@ -111,6 +111,19 @@ describe('hub', () => {
     expect(got).toEqual([['d1', { t: 'offer_reply', orderId: 'o1', accept: true }]]);
   });
 
+  it('serializes handler calls per driver', async () => {
+    const log: string[] = [];
+    app.hub.onDriverMsg(async (_id, m) => {
+      if (m.t !== 'offer_reply') return;
+      log.push(`start ${m.orderId}`); if (m.orderId === 'o1') await tick(40); log.push(`end ${m.orderId}`);
+    });
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'offer_reply', orderId: 'o1', accept: true }));
+    d.ws.send(JSON.stringify({ t: 'offer_reply', orderId: 'o2', accept: true }));
+    await tick(120);
+    expect(log).toEqual(['start o1', 'end o1', 'start o2', 'end o2']);
+  });
+
   it('logout removes the driver, closes the socket and tells operators', async () => {
     const o = await connect(opTok); await o.waitFor('snapshot');
     const d = await connect(drTok); await tick();
