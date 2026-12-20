@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOsrmEta } from './eta.js';
 
 const ok = (durations: (number | null)[][]) =>
@@ -9,11 +9,19 @@ const near = { id: 'near', pos: { lat: -31.429, lon: -62.083 } };
 const far = { id: 'far', pos: { lat: -31.4, lon: -62.05 } };
 
 describe('createOsrmEta', () => {
+  beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+
   it('builds table url with lon,lat order', async () => {
     const f = ok([[10], [20]]);
     await createOsrmEta('http://osrm', f as any).etas([near, far], to);
     expect(f.mock.calls[0]![0]).toBe(
       'http://osrm/table/v1/driving/-62.083,-31.429;-62.05,-31.4;-62.083,-31.428?sources=0;1&destinations=2');
+  });
+
+  it('strips trailing slash from baseUrl', async () => {
+    const f = ok([[10]]);
+    await createOsrmEta('http://osrm/', f as any).etas([near], to);
+    expect(f.mock.calls[0]![0]).toMatch(/^http:\/\/osrm\/table\//);
   });
 
   it('maps durations by id', async () => {
@@ -33,12 +41,16 @@ describe('createOsrmEta', () => {
     ['network error', vi.fn(async () => { throw new Error('down'); })],
     ['non-2xx', vi.fn(async () => new Response('x', { status: 500 }))],
     ['non-Ok code', vi.fn(async () => new Response(JSON.stringify({ code: 'NoTable' })))],
+    ['empty durations', vi.fn(async () => new Response(JSON.stringify({ code: 'Ok', durations: [] })))],
+    ['absent durations', vi.fn(async () => new Response(JSON.stringify({ code: 'Ok' })))],
+    ['non-array row', vi.fn(async () => new Response(JSON.stringify({ code: 'Ok', durations: [[1], 5] })))],
     ['malformed json', vi.fn(async () => new Response('not json'))],
   ])('falls back to distance when OSRM fails (%s)', async (_n, f) => {
     const r = await createOsrmEta('http://osrm', f as any).etas([far, near], to);
     expect(r.degraded).toBe(true);
     expect(r.etaSec.get('near')!).toBeLessThan(r.etaSec.get('far')!);
     expect(r.etaSec.get('near')!).toBeGreaterThan(0);
+    expect(r.etaSec.size).toBe(2);
   });
 
   it('empty from returns empty map without calling fetch', async () => {
