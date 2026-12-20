@@ -6,3 +6,4 @@ export * from './queue.js';
 export * from './dispatch.js';
 export * from './schedule.js';
 export * from './shift.js';
+export * from './protocol.js';

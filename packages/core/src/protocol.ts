@@ -1,0 +1,53 @@
+import type { Order, OrderStatus, Movil, Payment, Sanction } from './types.js';
+import type { QueueEntry } from './queue.js';
+
+// chofer → servidor
+export type DriverMsg =
+  | { t: 'fix'; lat: number; lon: number }
+  | { t: 'state'; state: 'free' | 'busy' }
+  | { t: 'offer_reply'; orderId: string; accept: boolean }
+  | { t: 'trip'; orderId: string; step: 'start_route' | 'pickup' | 'finish' };
+
+// servidor → chofer
+export type ToDriver =
+  | { t: 'offer'; orderId: string; address: string; observation: string | null; payment: Payment; scheduledAt: string | null; deadline: string }
+  | { t: 'offer_closed'; orderId: string; reason: 'accepted' | 'rejected' | 'timeout' | 'cancelled' }
+  | { t: 'trip_state'; orderId: string; status: OrderStatus }
+  | { t: 'message'; msg: MessageView }
+  | { t: 'sanctioned'; until: string | null };
+
+// servidor → operador
+export type ToOperator =
+  | { t: 'snapshot'; moviles: MovilView[]; orders: Order[]; queue: QueueEntry[]; sanctions: Sanction[] }
+  | { t: 'movil'; movil: MovilView } | { t: 'movil_gone'; driverId: string }
+  | { t: 'order'; order: Order } | { t: 'queue'; queue: QueueEntry[] }
+  | { t: 'queue_confirm'; orderId: string; driverId: string }
+  | { t: 'sanction'; sanction: Sanction } | { t: 'message'; msg: MessageView }
+  | { t: 'warning'; text: string };
+
+export type MovilView = Movil & { signal: boolean; sanctioned: boolean; label: string };
+export interface MessageView { id: string; from: string; to: string; text: string | null; audioUrl: string | null; at: string }
+
+const inRange = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+const id = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+
+export function parseDriverMsg(raw: string): DriverMsg | null {
+  let m: Record<string, unknown>;
+  try {
+    const p: unknown = JSON.parse(raw);
+    if (typeof p !== 'object' || p === null || Array.isArray(p)) return null;
+    m = p as Record<string, unknown>;
+  } catch { return null; }
+  switch (m.t) {
+    case 'fix':
+      return inRange(m.lat, 90) && inRange(m.lon, 180) ? { t: 'fix', lat: m.lat, lon: m.lon } : null;
+    case 'state':
+      return m.state === 'free' || m.state === 'busy' ? { t: 'state', state: m.state } : null;
+    case 'offer_reply':
+      return id(m.orderId) && typeof m.accept === 'boolean' ? { t: 'offer_reply', orderId: m.orderId, accept: m.accept } : null;
+    case 'trip':
+      return id(m.orderId) && (m.step === 'start_route' || m.step === 'pickup' || m.step === 'finish')
+        ? { t: 'trip', orderId: m.orderId, step: m.step } : null;
+    default: return null;
+  }
+}
