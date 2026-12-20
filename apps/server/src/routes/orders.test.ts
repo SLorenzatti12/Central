@@ -58,6 +58,7 @@ describe('orders api', () => {
     expect(past.json().status).toBe('pending');
     expect(spy).toHaveBeenCalledTimes(1);
     expect((await call('POST', '/orders', { ...base, scheduledAt: 'mañana' })).statusCode).toBe(400);
+    expect((await call('POST', '/orders', { ...base, scheduledAt: '2026-02-31T10:00:00Z' })).statusCode).toBe(400);
   });
 
   it('rejects pickup outside city', async () => {

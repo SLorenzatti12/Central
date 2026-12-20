@@ -47,6 +47,16 @@ describe('geocode', () => {
     expect(await geocode('%%%', { sql, fetchImpl: osm([]) as unknown as typeof fetch })).toEqual([]);
   });
 
+  it('drops malformed or out-of-city osm rows', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify([
+      { display_name: 'Bueno', lat: '-31.43', lon: '-62.08' },
+      { display_name: 'Malo', lat: 'abc', lon: '-62.08' },
+      { display_name: 'Lejos', lat: '-34.6', lon: '-58.4' },
+    ])));
+    const r = await geocode('zzz', { sql, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(r).toEqual([{ label: 'Bueno', pickup: { lat: -31.43, lon: -62.08 }, source: 'osm' }]);
+  });
+
   it('survives nominatim failure', async () => {
     const r = await geocode('hospital', { sql, fetchImpl: (async () => { throw new Error('boom'); }) as typeof fetch });
     expect(r.map(x => x.source)).toEqual(['place']);

@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Channel, Filter, LatLon, Order, Payment } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { Conflict } from '../dispatcher.js';
-import { geocode } from '../geocode.js';
+import { geocode, inCity } from '../geocode.js';
 import { StaleOrder, activeOrders, getOrder, insertOrder, recentAddressesByPhone } from '../repos/orders.js';
 
 const FILTERS = ['transfer', 'trunk', 'vip', 'female_driver', 'ac', 'debit', 'no_gnc', 'wheelchair', 'tickets'];
@@ -22,8 +22,6 @@ const orderBody = {
     phone: txt(40), scheduledAt: { type: 'string', format: 'date-time' },
   },
 };
-
-const inCity = (p: LatLon) => p.lon >= -62.16 && p.lon <= -62.00 && p.lat >= -31.50 && p.lat <= -31.36;
 
 export async function orderRoutes(app: FastifyInstance): Promise<void> {
   const { sql } = app.deps;
@@ -47,6 +45,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
       const address = b.address.trim();
       if (!address) return reply.code(400).send({ error: 'address_required' });
       const sched = b.scheduledAt ? new Date(b.scheduledAt) : null;
+      if (sched && Number.isNaN(sched.getTime())) return reply.code(400).send({ error: 'invalid_scheduledAt' });
       const future = sched !== null && sched.getTime() > t.getTime();
       const order: Order = {
         id: randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
@@ -57,7 +56,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
       await insertOrder(sql, order, req.auth!.subjectId);
       // Se despacha antes de responder (ya persistido); un fallo del despacho no invalida el pedido: el tick lo recupera.
       if (!future) await app.dispatcher.dispatch(order.id).catch(e => app.log.error(e, 'dispatch failed'));
-      return reply.code(201).send(order);
+      return reply.code(201).send((await getOrder(sql, order.id)) ?? order);
     });
 
   app.post<{ Params: { id: string }; Body: { reason: string } }>(

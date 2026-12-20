@@ -1,6 +1,9 @@
 import type { LatLon } from '@central/core';
 import type { Sql } from './db.js';
 
+/** Caja de la ciudad (San Francisco, Córdoba); compartida con POST /orders. */
+export const inCity = (p: LatLon): boolean => p.lon >= -62.16 && p.lon <= -62.00 && p.lat >= -31.50 && p.lat <= -31.36;
+
 export interface GeoResult { label: string; pickup: LatLon; source: 'place' | 'history' | 'osm' }
 
 const esc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
@@ -27,8 +30,12 @@ export async function geocode(q: string, deps: { sql: Sql; fetchImpl?: typeof fe
         '&viewbox=-62.16,-31.36,-62.00,-31.50&bounded=1&countrycodes=ar&limit=5';
       const res = await (deps.fetchImpl ?? fetch)(url, { headers: { 'User-Agent': 'remis-central/0.1' }, signal: AbortSignal.timeout(3000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      for (const r of await res.json() as { display_name: string; lat: string; lon: string }[])
-        add({ label: r.display_name, pickup: { lat: Number(r.lat), lon: Number(r.lon) }, source: 'osm' });
+      for (const r of await res.json() as { display_name?: string; lat?: string; lon?: string }[]) {
+        const pickup = { lat: Number(r.lat), lon: Number(r.lon) };
+        // Number(undefined) = NaN; Number(null) = 0 queda fuera de la caja.
+        if (typeof r.display_name !== 'string' || !Number.isFinite(pickup.lat) || !Number.isFinite(pickup.lon) || !inCity(pickup)) continue;
+        add({ label: r.display_name, pickup, source: 'osm' });
+      }
     } catch (e) {
       console.warn(`geocode: Nominatim falló (${(e as Error).message}); sólo resultados locales`);
     }
