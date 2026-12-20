@@ -1,0 +1,34 @@
+export type Filter = 'transfer' | 'trunk' | 'vip' | 'female_driver' | 'ac' | 'debit' | 'no_gnc' | 'wheelchair' | 'tickets';
+export type Payment = 'cash' | 'transfer' | 'debit' | 'qr' | 'company' | 'art';
+export type Channel = 'in_person' | 'whatsapp' | 'phone' | 'other';
+export type LatLon = { lat: number; lon: number };
+export type OrderStatus = 'scheduled' | 'pending' | 'offered' | 'manual' | 'assigned' | 'en_route' | 'on_board' | 'finished' | 'cancelled';
+
+export interface Order {
+  id: string; status: OrderStatus; address: string; pickup: LatLon;
+  observation: string | null; filters: Filter[]; payment: Payment; prepaid: boolean;
+  channel: Channel; phone: string | null; scheduledAt: Date | null;
+  driverId: string | null; offerDeadline: Date | null; everManual: boolean;
+  createdAt: Date; finishedAt: Date | null; cancelReason: string | null;
+}
+
+export type OrderEvent =
+  | { type: 'dispatch' }
+  | { type: 'offer'; driverId: string; deadline: Date }
+  | { type: 'accept'; driverId: string }
+  | { type: 'reject'; driverId: string; reason: 'rejected' | 'timeout' }
+  | { type: 'to_manual'; reason: 'no_candidates' | 'queue_declined' }
+  | { type: 'start_route' } | { type: 'pickup' } | { type: 'finish' }
+  | { type: 'cancel'; reason: string };
+
+export interface DispatchConfig {
+  offerTimeoutSec: number; scheduledLeadMin: number; signalLostAfterSec: number;
+  autoSanctionThreshold: number; autoSanctionWindowMin: number; autoSanctionDurationMin: number;
+  centralZone: LatLon[];
+}
+
+export const DEFAULT_CONFIG: DispatchConfig = {
+  offerTimeoutSec: 60, scheduledLeadMin: 15, signalLostAfterSec: 45,
+  autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 15,
+  centralZone: [],
+};
