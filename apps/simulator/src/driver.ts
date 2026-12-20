@@ -12,10 +12,13 @@ export interface WsLike {
   onopen: (() => void) | null; onmessage: ((e: { data: unknown }) => void) | null; onclose: (() => void) | null;
 }
 
+export interface SimClock { now(): number; scale: number }
+export const REAL_CLOCK: SimClock = { now: () => Date.now(), scale: 1 };
+
 export interface Behavior { accept: number; reject: number; ignore: number; dropPerHour: number }
 export interface SimDriverOpts {
   baseUrl: string; username: string; password: string; rng: () => number; osrmUrl: string; behavior: Behavior;
-  central?: LatLon; wsFactory?: (url: string) => WsLike; fetchImpl?: typeof fetch;
+  central?: LatLon; /** Reloj acelerado (tests): los plazos se dividen por `scale`. Default: tiempo real. */ clock?: SimClock; wsFactory?: (url: string) => WsLike; fetchImpl?: typeof fetch;
 }
 
 const FIX_MS = 10_000, SPEED_MPS = 8; // ~29 km/h
@@ -47,7 +50,7 @@ export class SimDriver {
   }
 
   private after(ms: number, fn: () => void): void {
-    const t = setTimeout(() => { this.timers.delete(t); if (!this.stopped) fn(); }, ms);
+    const t = setTimeout(() => { this.timers.delete(t); if (!this.stopped) fn(); }, ms / (this.o.clock?.scale ?? 1));
     this.timers.add(t);
   }
   private get central() { return this.o.central ?? CENTER; }
@@ -62,7 +65,7 @@ export class SimDriver {
     this.connect();
     await this.goTo(randomPoint(this.o.rng));
     if (this.stopped) return;
-    this.fixTimer = setInterval(() => void this.tick(), FIX_MS);
+    this.fixTimer = setInterval(() => void this.tick(), FIX_MS / (this.o.clock?.scale ?? 1));
   }
 
   stop(): void {
