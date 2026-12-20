@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -10,11 +10,12 @@ import { getConfig } from '../repos/config.js';
 import { createDriver, createOperator, createVehicle, linkDriverVehicle } from '../repos/people.js';
 
 const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
+let audioDir = '';
 let app: FastifyInstance; let op = ''; let d1 = ''; let d2 = '';
 
 beforeAll(async () => {
   await migrate(sql);
-  app = await buildApp({ sql, eta: { etas: async () => ({ etaSec: new Map(), degraded: false }) }, audioDir: await mkdtemp(join(tmpdir(), 'audio-')) });
+  app = await buildApp({ sql, eta: { etas: async () => ({ etaSec: new Map(), degraded: false }) }, audioDir: (audioDir = await mkdtemp(join(tmpdir(), 'audio-'))) });
   await app.ready();
 });
 beforeEach(async () => {
@@ -91,6 +92,20 @@ describe('messages', () => {
     expect((await call('GET', '/audio/nope')).statusCode).toBe(404);
     expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
     expect((await audio('/messages/audio?to=d1', body, op, 'text/plain')).statusCode).toBe(415);
+  });
+
+  it('audio is only served to operators, recipients and sender (404 otherwise)', async () => {
+    const toOps = (await audio('/messages/audio?to=operators', Buffer.from('a'), d1)).json().audioUrl as string;
+    const toD1 = (await audio('/messages/audio?to=d1', Buffer.from('b'), op)).json().audioUrl as string;
+    const toAll = (await audio('/messages/audio?to=all', Buffer.from('c'), op)).json().audioUrl as string;
+    expect((await call('GET', toOps, undefined, d2)).statusCode).toBe(404);
+    expect((await call('GET', toD1, undefined, d2)).statusCode).toBe(404);
+    expect((await call('GET', toOps, undefined, d1)).statusCode).toBe(200);
+    expect((await call('GET', toOps)).statusCode).toBe(200);
+    expect((await call('GET', toD1, undefined, d1)).statusCode).toBe(200);
+    expect((await call('GET', toAll, undefined, d2)).statusCode).toBe(200);
+    await unlink(join(audioDir, (await sql`select audio_path from messages where id = ${toAll.slice(7)}`)[0]!.audio_path));
+    expect((await call('GET', toAll)).statusCode).toBe(404);
   });
 
   it('history filters by recipient and validates since', async () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { bearer, requireAuth, sessionFromToken } from '../auth.js';
@@ -42,7 +42,7 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
     });
 
   app.post<{ Querystring: { to: string }; Body: Buffer }>(
-    '/messages/audio', { onRequest: anyAuth.onRequest, bodyLimit: MAX_AUDIO, schema: { querystring: { type: 'object', required: ['to'], properties: { to: { type: 'string', minLength: 1 } } } } },
+    '/messages/audio', { onRequest: anyAuth.onRequest, bodyLimit: MAX_AUDIO, schema: { querystring: { type: 'object', additionalProperties: false, required: ['to'], properties: { to: { type: 'string', minLength: 1 } } } } },
     async (req, reply) => {
       const { to } = req.query; const auth = req.auth!;
       if (auth.kind === 'driver' ? to !== 'operators' : to === 'operators') return reply.code(403).send({ error: 'forbidden' });
@@ -55,16 +55,24 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
       const id = randomUUID(); const audioFile = `${id}.${ext}`;
       await mkdir(audioDir, { recursive: true });
       await writeFile(join(audioDir, audioFile), req.body);
-      const msg = await publish({ id, from: auth.subjectId, to, text: null, audioFile, audioType, at: now() });
-      return reply.code(201).send(msg);
+      try {
+        return reply.code(201).send(await publish({ id, from: auth.subjectId, to, text: null, audioFile, audioType, at: now() }));
+      } catch (e) {
+        await unlink(join(audioDir, audioFile)).catch(() => {}); // sin fila no debe quedar archivo huérfano
+        throw e;
+      }
     });
 
   app.get<{ Params: { id: string } }>('/audio/:id', { ...anyAuth, schema: { params: { type: 'object', properties: { id: { type: 'string' } } } } },
     async (req, reply) => {
       const m = await getMessage(sql, req.params.id);
-      if (!m?.audioFile) return reply.code(404).send({ error: 'not_found' });
+      const a = req.auth!;
+      // 404 también si no es destinatario/emisor: no se revela que el id existe.
+      if (!m?.audioFile || (a.kind === 'driver' && m.to !== 'all' && m.to !== a.subjectId && m.from !== a.subjectId)) return reply.code(404).send({ error: 'not_found' });
       // shortcut: lee el archivo entero (<= 2 MB), sin streaming por rangos.
-      return reply.type(m.audioType ?? 'application/octet-stream').send(await readFile(join(audioDir, m.audioFile)));
+      const data = await readFile(join(audioDir, m.audioFile)).catch(e => (e.code === 'ENOENT' ? null : Promise.reject(e)));
+      if (!data) return reply.code(404).send({ error: 'not_found' });
+      return reply.type(m.audioType ?? 'application/octet-stream').send(data);
     });
 
   app.get<{ Querystring: { since?: string } }>('/messages', { ...anyAuth, schema: { querystring: { type: 'object', properties: { since: { type: 'string' } } } } },
