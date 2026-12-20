@@ -4,6 +4,7 @@ import type { EtaProvider } from './eta.js';
 import type { DispatchConfig } from '@central/core';
 import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin.js';
+import { orderRoutes } from './routes/orders.js';
 import { getConfig } from './repos/config.js';
 import websocket from '@fastify/websocket';
 import { Fleet } from './fleet.js';
@@ -37,5 +38,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Registro de módulos de rutas: agregar los siguientes acá.
   await app.register(authRoutes);
   await app.register(adminRoutes);
+  await app.register(orderRoutes);
   return app;
 }
