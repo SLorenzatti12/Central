@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-remiseria}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-remiseria}
+      POSTGRES_DB: ${POSTGRES_DB:-remiseria}
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-remiseria} -d ${POSTGRES_DB:-remiseria}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  db_test:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-remiseria}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-remiseria}
+      POSTGRES_DB: remiseria_test
+    ports: ["5433:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-remiseria} -d remiseria_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command: osrm-routed --algorithm mld /data/sf.osrm
+    ports: ["${OSRM_PORT:-5000}:5000"]
+    volumes: ["./data/osrm:/data"]
+
+volumes:
+  pgdata:
