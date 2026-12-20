@@ -10,7 +10,7 @@ const osm = (names: string[]) => vi.fn(async () => new Response(JSON.stringify(n
 const ord = (id: string, address: string): Order => ({
   id, status: 'finished', address, pickup: { lat: -31.43, lon: -62.08 }, observation: null, filters: [], payment: 'cash', prepaid: false,
   channel: 'phone', phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
-  createdAt: new Date('2026-01-01T00:00:00Z'), finishedAt: null, cancelReason: null,
+  createdAt: new Date('2026-01-01T00:00:00Z'), finishedAt: null, cancelReason: null, cancelledAt: null,
 });
 
 beforeAll(() => migrate(sql));

@@ -26,7 +26,7 @@ const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: 1, lon: 5 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
   scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
-  createdAt: now, finishedAt: null, cancelReason: null, ...p,
+  createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const order = async (p: Partial<Order> = {}) => { const o = mk(p); await insertOrder(sql, o, 'op1'); return o; };
 const movil = (id: string, pos: LatLon) => {
@@ -220,7 +220,7 @@ describe('dispatcher', () => {
     now = at(2); await d.runTickOnce();
     expect([await status(q.id), await status(lost.id)]).toEqual(['manual', 'manual']);
     expect(toOps.some(m => m.t === 'order' && m.order.id === q.id && m.order.status === 'manual')).toBe(true);
-    await d.confirmQueue(q.id, 'd1', true); // respuesta tardía: ignorada
+    await expect(d.confirmQueue(q.id, 'd1', true)).rejects.toMatchObject({ reason: 'not_pending' }); // respuesta tardía
     expect(await status(q.id)).toBe('manual');
   });
 

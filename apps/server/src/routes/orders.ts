@@ -51,9 +51,10 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
         id: randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
         observation: b.observation?.trim() || null, filters: b.filters, payment: b.payment, prepaid: b.prepaid,
         channel: b.channel, phone: b.phone?.replace(/\D/g, '') || null, scheduledAt: future ? sched : null,
-        driverId: null, offerDeadline: null, everManual: false, createdAt: t, finishedAt: null, cancelReason: null,
+        driverId: null, offerDeadline: null, everManual: false, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
       };
       await insertOrder(sql, order, req.auth!.subjectId);
+      app.hub.toOperators({ t: 'order', order });
       // Se despacha antes de responder (ya persistido); un fallo del despacho no invalida el pedido: el tick lo recupera.
       if (!future) await app.dispatcher.dispatch(order.id).catch(e => app.log.error(e, 'dispatch failed'));
       return reply.code(201).send((await getOrder(sql, order.id)) ?? order);

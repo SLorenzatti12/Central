@@ -3,7 +3,7 @@ import type { WebSocket } from 'ws';
 import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Order, type Sanction, type ToDriver, type ToOperator } from '@central/core';
 import { sessionFromToken } from './auth.js';
 import type { Fleet } from './fleet.js';
-import { activeOrders, offeredTo } from './repos/orders.js';
+import { activeOrders, offeredTo, tripOf } from './repos/orders.js';
 import { activeSanctions } from './repos/sanctions.js';
 
 declare module 'fastify' {
@@ -111,11 +111,13 @@ export class Hub {
     if (!d || !v) { socket.close(4401, 'unauthorized'); return null; }
     // Tras un reinicio la flota está vacía pero la oferta vigente sigue en DB: se reanuda.
     const resumed = this.fleet.get(id)?.pendingOfferOrderId ? null : await offeredTo(sql, id, this.now());
+    const trip = this.fleet.get(id) ? null : await tripOf(sql, id);
     const old = this.drivers.get(id);
     this.drivers.set(id, socket);
     if (old && old !== socket) old.close(4000, 'replaced');
     const movil = this.fleet.connect(id, auth.vehicleId!, { driver: d.attrs as Filter[], vehicle: v.attrs as Filter[] }, `${v.label} · ${d.name}`);
     if (resumed) { this.fleet.setPendingOffer(id, resumed.id); this.offers.set(id, offerMsg(resumed)); }
+    if (trip) { this.fleet.setState(id, 'busy', this.now()); this.send(socket, { t: 'trip_state', orderId: trip.id, status: trip.status }); }
     this.pushMovil(id);
     const pending = this.fleet.get(id)?.pendingOfferOrderId ?? movil.pendingOfferOrderId;
     const offer = this.offers.get(id);

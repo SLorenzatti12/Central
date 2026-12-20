@@ -16,7 +16,7 @@ function toOrder(r: Record<string, any>): Order {
     observation: r.observation, filters: r.filters, payment: r.payment, prepaid: r.prepaid,
     channel: r.channel, phone: r.phone, scheduledAt: r.scheduled_at, driverId: r.driver_id,
     offerDeadline: r.offer_deadline, everManual: r.ever_manual, createdAt: r.created_at,
-    finishedAt: r.finished_at, cancelReason: r.cancel_reason,
+    finishedAt: r.finished_at, cancelReason: r.cancel_reason, cancelledAt: r.cancelled_at,
   };
 }
 
@@ -83,6 +83,13 @@ export async function stalePending(sql: Sql, before: Date): Promise<Order[]> {
 export async function offeredTo(sql: Sql, driverId: string, now: Date): Promise<Order | null> {
   const [r] = await sql`select * from orders where status = 'offered' and driver_id = ${driverId} and offer_deadline > ${now}
     order by offer_deadline desc limit 1`;
+  return r ? toOrder(r) : null;
+}
+
+/** Viaje en curso de un chofer (para reanudarlo tras un reinicio del servidor). */
+export async function tripOf(sql: Sql, driverId: string): Promise<Order | null> {
+  const [r] = await sql`select * from orders where driver_id = ${driverId} and status in ('assigned', 'en_route', 'on_board')
+    order by updated_at desc limit 1`;
   return r ? toOrder(r) : null;
 }
 

@@ -10,7 +10,7 @@ const mkOrder = (p: Partial<Order> = {}): Order => ({
   id: 'o1', status: 'pending', address: 'X 1', pickup: pos,
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone',
   phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
-  createdAt: now, finishedAt: null, cancelReason: null, ...p,
+  createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const mkMovil = (p: Partial<Movil> = {}): Movil => ({
   driverId: 'd1', vehicleId: 'v1', driverAttrs: [], vehicleAttrs: [],

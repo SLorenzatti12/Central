@@ -57,7 +57,7 @@ describe('manual sanctions', () => {
     await insertOrder(sql, {
       id: 'o1', status: 'manual', address: 'Mitre 100', pickup: { lat: -31.43, lon: -62.08 }, observation: null, filters: [], payment: 'cash',
       prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: true,
-      createdAt: NOW, finishedAt: null, cancelReason: null,
+      createdAt: NOW, finishedAt: null, cancelReason: null, cancelledAt: null,
     }, 'op1');
   };
 

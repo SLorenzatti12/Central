@@ -128,7 +128,7 @@ describe('hub', () => {
   it('restart resumes unexpired offer on driver reconnect', async () => {
     const mk = (id: string, p: object) => ({ id, status: 'pending', address: 'Calle 1', pickup: { lat: 0.5, lon: 0.5 },
       observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null, scheduledAt: null,
-      driverId: null, offerDeadline: null, everManual: false, createdAt: new Date(), finishedAt: null, cancelReason: null, ...p } as const);
+      driverId: null, offerDeadline: null, everManual: false, createdAt: new Date(), finishedAt: null, cancelReason: null, cancelledAt: null, ...p } as const);
     const deadline = new Date(Date.now() + 30_000);
     await insertOrder(sql, { ...mk('o1', { status: 'offered', driverId: 'd1', offerDeadline: deadline }) } as never, 'op1');
     await insertOrder(sql, mk('o2', {}) as never, 'op1');
@@ -142,6 +142,23 @@ describe('hub', () => {
       d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();
       await app.dispatcher.dispatch('o2');
       expect((await sql`select status from orders where id = 'o2'`)[0]!.status).toBe('manual');
+    } finally { await app.close(); app = old; }
+  });
+
+  it('restart: driver mid-trip reconnects busy and gets trip_state', async () => {
+    const mk = (id: string, p: object) => ({ id, status: 'pending', address: 'Calle 1', pickup: { lat: 0.5, lon: 0.5 },
+      observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null, scheduledAt: null,
+      driverId: null, offerDeadline: null, everManual: false, createdAt: new Date(), finishedAt: null, cancelReason: null, cancelledAt: null, ...p } as const);
+    await insertOrder(sql, mk('o1', { status: 'on_board', driverId: 'd1' }) as never, 'op1');
+    const old = app;
+    app = await buildApp({ sql, eta: { etas: async () => ({ etaSec: new Map(), degraded: false }) }, audioDir: '/tmp' });
+    try {
+      await app.ready();
+      const d = await connect(drTok);
+      expect(await d.waitFor('trip_state')).toEqual({ t: 'trip_state', orderId: 'o1', status: 'on_board' });
+      expect(app.fleet.get('d1')?.state).toBe('busy');
+      d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();
+      expect(app.fleet.queue()).toEqual([]);
     } finally { await app.close(); app = old; }
   });
 

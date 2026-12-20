@@ -13,7 +13,7 @@ const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: ['ac'], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
   scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
-  createdAt: T0, finishedAt: null, cancelReason: null, ...p,
+  createdAt: T0, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 
 beforeAll(async () => { await migrate(sql); await migrate(sql); });
@@ -45,6 +45,7 @@ describe('orders repo', () => {
     await transitionOrder(sql, o.id, { type: 'cancel', reason: 'x' }, T0, 'op1');
     const [c] = await sql`select cancelled_at from orders where id = ${o.id}`;
     expect(c!.cancelled_at).toEqual(T0);
+    expect((await getOrder(sql, o.id))!.cancelledAt).toEqual(T0);
     await expect(transitionOrder(sql, 'nope', { type: 'finish' }, T0, 'x')).rejects.toBeInstanceOf(StaleOrder);
   });
 

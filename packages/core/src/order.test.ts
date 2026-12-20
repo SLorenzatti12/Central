@@ -7,7 +7,7 @@ const mkOrder = (p: Partial<Order> = {}): Order => ({
   id: 'o1', status: 'pending', address: 'X 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone',
   phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
-  createdAt: now, finishedAt: null, cancelReason: null, ...p,
+  createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const deadline = new Date(now.getTime() + 60_000);
 
@@ -46,7 +46,7 @@ describe('applyEvent', () => {
   });
   it('cancel requires non-empty reason', () => {
     expect(() => applyEvent(mkOrder(), { type: 'cancel', reason: '  ' }, now)).toThrow(InvalidTransition);
-    expect(applyEvent(mkOrder(), { type: 'cancel', reason: 'cliente' }, now)).toMatchObject({ status: 'cancelled', cancelReason: 'cliente' });
+    expect(applyEvent(mkOrder(), { type: 'cancel', reason: 'cliente' }, now)).toMatchObject({ status: 'cancelled', cancelReason: 'cliente', cancelledAt: now });
   });
   it('cannot cancel finished order', () => {
     expect(() => applyEvent(mkOrder({ status: 'finished' }), { type: 'cancel', reason: 'x' }, now)).toThrow(InvalidTransition);

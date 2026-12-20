@@ -38,6 +38,6 @@ export function applyEvent(order: Order, ev: OrderEvent, now: Date): Order {
     case 'cancel':
       if (!CANCELLABLE.includes(s)) return bad();
       if (!ev.reason.trim()) return bad('motivo obligatorio');
-      return { ...order, status: 'cancelled', cancelReason: ev.reason.trim() };
+      return { ...order, status: 'cancelled', cancelReason: ev.reason.trim(), cancelledAt: now };
   }
 }

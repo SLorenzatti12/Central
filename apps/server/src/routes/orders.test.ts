@@ -49,6 +49,12 @@ describe('orders api', () => {
     expect(ev!.actor).toBe('op1');
   });
 
+  it('pushes a new scheduled order to operators', async () => {
+    const spy = vi.spyOn(app.hub, 'toOperators');
+    const r = await call('POST', '/orders', { ...base, scheduledAt: '2026-01-01T13:00:00Z' });
+    expect(spy).toHaveBeenCalledWith({ t: 'order', order: expect.objectContaining({ id: r.json().id, status: 'scheduled' }) });
+  });
+
   it('creates scheduled order without dispatching; past schedule is immediate', async () => {
     const spy = vi.spyOn(app.dispatcher, 'dispatch').mockResolvedValue();
     const fut = await call('POST', '/orders', { ...base, scheduledAt: '2026-01-01T13:00:00Z' });
@@ -87,6 +93,13 @@ describe('orders api', () => {
     expect(r.statusCode).toBe(409);
     expect(r.json()).toEqual({ error: 'movil_unavailable' });
     expect((await call('POST', '/orders/nope/assign', { driverId: 'd1' })).statusCode).toBe(404);
+  });
+
+  it('queue-confirm on a non-pending order returns 409', async () => {
+    const id = (await call('POST', '/orders', { ...base, scheduledAt: '2026-01-01T13:00:00Z' })).json().id;
+    const r = await call('POST', `/orders/${id}/queue-confirm`, { driverId: 'd1', present: true });
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toEqual({ error: 'not_pending' });
   });
 
   it('queue-confirm delegates; active and phone suggestions work', async () => {

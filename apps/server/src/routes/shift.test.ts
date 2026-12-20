@@ -37,7 +37,7 @@ const call = (method: 'GET' | 'POST', url: string, payload?: object, token = op)
 const finished = (id: string, at: Date, everManual = false) => insertOrder(sql, {
   id, status: 'finished', address: 'Mitre 100', pickup: { lat: -31.43, lon: -62.08 }, observation: null, filters: [], payment: 'cash',
   prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: 'd1', offerDeadline: null, everManual,
-  createdAt: new Date(at.getTime() - 600_000), finishedAt: at, cancelReason: null,
+  createdAt: new Date(at.getTime() - 600_000), finishedAt: at, cancelReason: null, cancelledAt: null,
 }, 'op1');
 
 describe('shift', () => {

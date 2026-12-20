@@ -11,7 +11,7 @@ export function summarizeShift(orders: Order[], from: Date, to: Date): ShiftSumm
   return {
     finishedAuto: finished.filter((o) => !o.everManual).length,
     finishedManual: finished.filter((o) => o.everManual).length,
-    cancelled: orders.filter((o) => o.status === 'cancelled' && inRange(o.createdAt)).length,
+    cancelled: orders.filter((o) => o.status === 'cancelled' && inRange(o.cancelledAt)).length,
     scheduledPending: orders.filter((o) => o.status === 'scheduled' && o.scheduledAt)
       .sort((a, b) => a.scheduledAt!.getTime() - b.scheduledAt!.getTime())
       .map((o) => ({ id: o.id, scheduledAt: o.scheduledAt!, address: o.address, observation: o.observation })),

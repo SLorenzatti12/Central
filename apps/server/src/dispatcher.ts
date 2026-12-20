@@ -13,7 +13,7 @@ declare module 'fastify' {
 
 /** Asignación manual imposible; la ruta responde 409 con `reason`. */
 export class Conflict extends Error {
-  constructor(public reason: 'not_manual' | 'movil_unavailable' | 'sanctioned' | 'has_pending_offer') {
+  constructor(public reason: 'not_manual' | 'not_pending' | 'movil_unavailable' | 'sanctioned' | 'has_pending_offer') {
     super(`Conflicto: ${reason}`);
     this.name = 'Conflict';
   }
@@ -93,7 +93,7 @@ export class Dispatcher {
       const { sql, fleet, hub } = this.d;
       const now = this.d.now();
       const order = await getOrder(sql, orderId);
-      if (order?.status !== 'pending') { this.warn(`confirmación de fila ignorada: ${orderId} no está pendiente`); return; }
+      if (order?.status !== 'pending') throw new Conflict('not_pending');
       const cfg = await getConfig(sql);
       const ok = eligible(order, fleet.list(), await activeSanctions(sql, now), now, cfg, { ignoreSignal: true }).some(m => m.driverId === driverId);
       if (present && ok && await this.offer(order, driverId, cfg, SYSTEM)) return;
