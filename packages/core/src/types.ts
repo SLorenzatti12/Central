@@ -32,3 +32,14 @@ export const DEFAULT_CONFIG: DispatchConfig = {
   autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 15,
   centralZone: [],
 };
+
+export interface Movil {
+  driverId: string; vehicleId: string; driverAttrs: Filter[]; vehicleAttrs: Filter[];
+  state: 'free' | 'busy'; connected: boolean; lastFix: { at: Date; pos: LatLon } | null;
+  pendingOfferOrderId: string | null;
+}
+
+export interface Sanction {
+  id: string; driverId: string; from: Date; until: Date; kind: 'auto' | 'manual';
+  reason: string; createdBy: string | null; liftedAt: Date | null;
+}
