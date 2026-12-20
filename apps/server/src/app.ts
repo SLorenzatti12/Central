@@ -1,17 +1,25 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Sql } from './db.js';
 import type { EtaProvider } from './eta.js';
+import type { DispatchConfig } from '@central/core';
 import { authRoutes } from './routes/auth.js';
+import { adminRoutes } from './routes/admin.js';
+import { getConfig } from './repos/config.js';
 
 export interface AppDeps {
   sql: Sql; eta: EtaProvider; now?: () => Date; audioDir: string; fetchImpl?: typeof fetch;
+  config?: { current: DispatchConfig };
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' && !process.env.VITEST });
-  app.decorate('deps', deps);
+  // Config en memoria: PUT /admin/config la refresca; los demás módulos leen app.getConfig() (sync).
+  const config = { current: await getConfig(deps.sql) };
+  app.decorate('deps', { ...deps, config });
+  app.decorate('getConfig', () => config.current);
   app.decorateRequest('auth', null);
   // Registro de módulos de rutas: agregar los siguientes acá.
   await app.register(authRoutes);
+  await app.register(adminRoutes);
   return app;
 }

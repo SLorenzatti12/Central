@@ -1,12 +1,13 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { DispatchConfig } from '@central/core';
 import type { Sql } from './db.js';
 import type { AppDeps } from './app.js';
 
 export interface Auth { kind: 'operator' | 'admin' | 'driver'; subjectId: string; vehicleId: string | null }
 declare module 'fastify' {
   interface FastifyRequest { auth: Auth | null }
-  interface FastifyInstance { deps: AppDeps }
+  interface FastifyInstance { deps: AppDeps & { config: { current: DispatchConfig } }; getConfig(): DispatchConfig }
 }
 
 const scryptAsync = (p: string, salt: Buffer): Promise<Buffer> =>
