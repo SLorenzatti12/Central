@@ -33,7 +33,7 @@ const conflict = (reply: FastifyReply) => reply.code(409).send({ error: 'duplica
 
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
   const { sql } = app.deps;
-  const admin = { preHandler: requireAuth('admin') };
+  const admin = { onRequest: requireAuth('admin') };
 
   const driverOut = async (id: string) => {
     const [d] = await sql`select id, username, name, attrs, active from drivers where id = ${id}`;
@@ -61,13 +61,16 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       const b = req.body; const id = randomUUID();
       const hash = await hashPassword(b.password);
       try {
-        const ok = await sql.begin(async tx => {
+        await sql.begin(async tx => {
           await tx`insert into drivers (id, username, pass_hash, name, attrs, active)
             values (${id}, ${b.username}, ${hash}, ${b.name}, ${b.attrs ?? []}, ${b.active ?? true})`;
-          return setLinks(tx as unknown as Sql, id, b.vehicleIds ?? []);
+          if (!await setLinks(tx as unknown as Sql, id, b.vehicleIds ?? [])) throw new Error('unknown_vehicle'); // rollback
         });
-        if (!ok) return reply.code(400).send({ error: 'unknown_vehicle' });
-      } catch (e) { if (isCode(e, '23505')) return conflict(reply); throw e; }
+      } catch (e) {
+        if (isCode(e, '23505')) return conflict(reply);
+        if ((e as Error).message === 'unknown_vehicle') return reply.code(400).send({ error: 'unknown_vehicle' });
+        throw e;
+      }
       return reply.code(201).send(await driverOut(id));
     });
 
@@ -147,7 +150,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     return app.deps.config.current;
   });
 
-  app.get<{ Querystring: { q?: string } }>('/places', { preHandler: requireAuth('operator'), schema: { querystring: { type: 'object', properties: { q: { type: 'string', maxLength: 100 } } } } }, async req => {
+  app.get<{ Querystring: { q?: string } }>('/places', { onRequest: requireAuth('operator'), schema: { querystring: { type: 'object', properties: { q: { type: 'string', maxLength: 100 } } } } }, async req => {
     const pat = `%${(req.query.q ?? '').replace(/[\\%_]/g, '\\$&')}%`;
     return sql`select id, name, address, lat, lon from places where name ilike ${pat} order by name limit 20`;
   });

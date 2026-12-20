@@ -12,7 +12,7 @@ export interface AppDeps {
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: process.env.NODE_ENV !== 'test' && !process.env.VITEST });
+  const app = Fastify({ ajv: { customOptions: { coerceTypes: false } }, logger: process.env.NODE_ENV !== 'test' && !process.env.VITEST });
   // Config en memoria: PUT /admin/config la refresca; los demás módulos leen app.getConfig() (sync).
   const config = { current: await getConfig(deps.sql) };
   app.decorate('deps', { ...deps, config });
