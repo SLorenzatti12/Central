@@ -63,7 +63,7 @@ describe('dispatcher', () => {
     const r = (await getOrder(sql, o.id))!;
     expect(r).toMatchObject({ status: 'offered', driverId: 'd2', offerDeadline: at(60) });
     expect(app.fleet.get('d2')!.pendingOfferOrderId).toBe(o.id);
-    expect(offersTo('d2')).toEqual([{ t: 'offer', orderId: o.id, address: 'Calle 1', observation: null, payment: 'cash', scheduledAt: null, deadline: at(60).toISOString() }]);
+    expect(offersTo('d2')).toEqual([{ t: 'offer', orderId: o.id, address: 'Calle 1', pickup: { lat: 1, lon: 5 }, observation: null, payment: 'cash', scheduledAt: null, deadline: at(60).toISOString() }]);
     expect(toOps.some(m => m.t === 'order' && m.order.status === 'offered')).toBe(true);
   });
 

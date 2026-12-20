@@ -12,9 +12,14 @@ class FakeWs implements WsLike {
 }
 
 const json = (b: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => b }) as Response;
+const urls: string[] = [];
 const fakeFetch = (async (url: string) => {
+  urls.push(String(url));
   if (String(url).includes('/auth/driver/login')) return json({ token: 'tok', vehicleId: 'v1' });
-  if (String(url).includes('/route/v1/')) return json({ routes: [{ geometry: { coordinates: [[-62.1, -31.4], [-62.1, -31.4005], [-62.1, -31.401]] } }] });
+  if (String(url).includes('/route/v1/')) { // ruta recta hacia el destino pedido
+    const [a, b] = String(url).split('/driving/')[1]!.split('?')[0]!.split(';').map(s => s.split(',').map(Number) as [number, number]);
+    return json({ routes: [{ geometry: { coordinates: [a, b] } }] });
+  }
   return json({}, false);
 }) as unknown as typeof fetch;
 
@@ -27,7 +32,7 @@ const setup = (behavior: Partial<{ accept: number; reject: number; ignore: numbe
   });
   return { d, sockets };
 };
-const offer = { t: 'offer', orderId: 'o1', address: 'a', observation: null, payment: 'cash', scheduledAt: null, deadline: '' };
+const offer = { t: 'offer', orderId: 'o1', address: 'a', pickup: { lat: -31.45, lon: -62.05 }, observation: null, payment: 'cash', scheduledAt: null, deadline: '' };
 const boot = async (s: ReturnType<typeof setup>) => { await s.d.start(); s.sockets[0]!.open(); await vi.advanceTimersByTimeAsync(0); return s.sockets[0]!; };
 
 describe('SimDriver', () => {
@@ -60,6 +65,43 @@ describe('SimDriver', () => {
     ws.push(offer); await vi.advanceTimersByTimeAsync(40 * 60_000);
     expect(ws.types()).toEqual(['offer_reply', 'trip:start_route', 'trip:pickup', 'trip:finish', 'state:free']);
     s.d.stop();
+  });
+
+  it('drives to offer.pickup', async () => {
+    const s = setup({}); const ws = await boot(s);
+    ws.push(offer); await vi.advanceTimersByTimeAsync(25_000);
+    expect(urls.some(u => u.includes(';-62.05,-31.45?'))).toBe(true);
+    s.d.stop();
+  });
+
+  it('abandons the trip on offer_closed timeout', async () => {
+    const s = setup({}); const ws = await boot(s);
+    ws.push(offer); await vi.advanceTimersByTimeAsync(8_000);
+    ws.push({ t: 'offer_closed', orderId: 'o1', reason: 'timeout' }); await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(ws.types()).toEqual(['offer_reply', 'trip:start_route']);
+    s.d.stop();
+  });
+
+  it('abandons the trip on trip_state cancelled', async () => {
+    const s = setup({}); const ws = await boot(s);
+    ws.push(offer); await vi.advanceTimersByTimeAsync(8_000);
+    ws.push({ t: 'trip_state', orderId: 'o1', status: 'cancelled' }); await vi.advanceTimersByTimeAsync(40 * 60_000);
+    expect(ws.types()).toEqual(['offer_reply', 'trip:start_route']);
+    s.d.stop();
+  });
+
+  it('loiters at the central before roaming again', async () => {
+    // con rng constante 0.1 la posición inicial y el primer destino coinciden: se usa como central
+    const p = { lat: -31.5 + 0.1 * 0.14, lon: -62.16 + 0.1 * 0.16 };
+    const d = new SimDriver({ baseUrl: 'http://x', username: 'u', password: 'p', rng: () => 0.1, osrmUrl: 'http://osrm', central: p,
+      behavior: { accept: 0, reject: 0, ignore: 1, dropPerHour: 0 }, wsFactory: () => new FakeWs(), fetchImpl: fakeFetch });
+    await d.start(); await vi.advanceTimersByTimeAsync(11_000);
+    const n = urls.length;
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(urls.length).toBe(n); // 3 min: sigue quieto
+    await vi.advanceTimersByTimeAsync(2 * 60_000); // loiter = 4.2 min
+    expect(urls.length).toBeGreaterThan(n);
+    d.stop();
   });
 
   it('reconnects after drop', async () => {

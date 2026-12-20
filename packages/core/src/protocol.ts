@@ -1,4 +1,4 @@
-import type { Order, OrderStatus, Movil, Payment, Sanction } from './types.js';
+import type { LatLon, Order, OrderStatus, Movil, Payment, Sanction } from './types.js';
 import type { QueueEntry } from './queue.js';
 
 // chofer → servidor
@@ -10,7 +10,7 @@ export type DriverMsg =
 
 // servidor → chofer
 export type ToDriver =
-  | { t: 'offer'; orderId: string; address: string; observation: string | null; payment: Payment; scheduledAt: string | null; deadline: string }
+  | { t: 'offer'; orderId: string; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null; deadline: string }
   | { t: 'offer_closed'; orderId: string; reason: 'accepted' | 'rejected' | 'timeout' | 'cancelled' }
   | { t: 'trip_state'; orderId: string; status: OrderStatus }
   | { t: 'message'; msg: MessageView }

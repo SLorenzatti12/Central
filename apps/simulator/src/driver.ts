@@ -34,6 +34,8 @@ export class SimDriver {
   private ready = false;
   private token = '';
   private stopped = false;
+  private loitering = false;
+  private offered = new Map<string, LatLon>(); // ofertas abiertas -> pickup
   private reconnecting = false;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private fixTimer: ReturnType<typeof setInterval> | null = null;
@@ -59,6 +61,7 @@ export class SimDriver {
     this.token = ((await r.json()) as { token: string }).token;
     this.connect();
     await this.goTo(randomPoint(this.o.rng));
+    if (this.stopped) return;
     this.fixTimer = setInterval(() => void this.tick(), FIX_MS);
   }
 
@@ -77,8 +80,9 @@ export class SimDriver {
     ws.onmessage = e => {
       try {
         const m = JSON.parse(String(e.data)) as ToDriver;
-        if (m.t === 'offer') this.onOffer(m.orderId);
-        else if (m.t === 'trip_state' && (m.status === 'cancelled') && this.mode.k !== 'idle' && this.mode.orderId === m.orderId) this.mode = { k: 'idle' };
+        if (m.t === 'offer') this.onOffer(m.orderId, m.pickup);
+        else if (m.t === 'offer_closed' && m.reason !== 'accepted') { this.offered.delete(m.orderId); this.abandon(m.orderId); }
+        else if (m.t === 'trip_state' && m.status === 'cancelled') this.abandon(m.orderId);
       } catch { /* ruido */ }
     };
     ws.onclose = () => {
@@ -93,7 +97,15 @@ export class SimDriver {
     if (this.ready && this.ws) this.ws.send(JSON.stringify(m));
   }
 
-  private onOffer(orderId: string): void {
+  /** Viaje caído (oferta vencida/cancelada, aceptación tardía): vuelve a circular libre. */
+  private abandon(orderId: string): void {
+    if (this.mode.k === 'idle' || this.mode.orderId !== orderId) return;
+    this.mode = { k: 'idle' };
+    void this.goTo(randomPoint(this.o.rng));
+  }
+
+  private onOffer(orderId: string, pickup: LatLon): void {
+    this.offered.set(orderId, pickup);
     const { accept, reject } = this.o.behavior;
     const roll = this.o.rng();
     if (roll < accept) this.after(3000 + this.o.rng() * 17_000, () => void this.accept(orderId));
@@ -102,12 +114,12 @@ export class SimDriver {
   }
 
   private async accept(orderId: string): Promise<void> {
+    const pickup = this.offered.get(orderId);
+    if (!pickup) return; // la oferta se cerró antes de responder
     this.send({ t: 'offer_reply', orderId, accept: true });
     this.send({ t: 'trip', orderId, step: 'start_route' });
-    this.mode = { k: 'toPickup', orderId };
-    // La oferta no trae coordenadas: el punto de pickup se simula cerca de la posición actual.
-    const near = clamp({ lat: this.pos.lat + (this.o.rng() - 0.5) * 0.02, lon: this.pos.lon + (this.o.rng() - 0.5) * 0.02 });
-    await this.goTo(near);
+    this.mode = { k: 'toPickup', orderId }; this.loitering = false;
+    await this.goTo(clamp(pickup));
   }
 
   private async goTo(dest: LatLon): Promise<void> {
@@ -134,7 +146,7 @@ export class SimDriver {
   private async tick(): Promise<void> {
     if (this.stopped) return;
     if (this.ready && this.o.rng() < this.o.behavior.dropPerHour * FIX_MS / 3_600_000) { this.ws?.close(); return; }
-    const arrived = this.advance();
+    const arrived = this.loitering ? false : this.advance();
     this.send({ t: 'fix', ...this.pos });
     if (!arrived) return;
     const m = this.mode;
@@ -143,7 +155,11 @@ export class SimDriver {
       this.mode = { k: 'trip', orderId: m.orderId };
       this.after((5 + this.o.rng() * 15) * 60_000, () => this.finish(m.orderId));
       await this.goTo(randomPoint(this.o.rng));
-    } else await this.goTo(m.k === 'idle' && this.o.rng() < 0.2 ? this.central : randomPoint(this.o.rng));
+    } else if (m.k === 'idle' && metersBetween(this.pos, this.central) < 30) {
+      // En la central: se queda quieto 3–15 min (así entra y se sostiene en la fila).
+      this.loitering = true;
+      this.after((3 + this.o.rng() * 12) * 60_000, () => { if (this.loitering) { this.loitering = false; void this.goTo(randomPoint(this.o.rng)); } });
+    } else await this.goTo(this.o.rng() < 0.2 ? this.central : randomPoint(this.o.rng));
   }
 
   private finish(orderId: string): void {

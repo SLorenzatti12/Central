@@ -24,7 +24,9 @@ async function main(): Promise<void> {
   const baseUrl = process.env.SIM_BASE_URL ?? 'http://localhost:3000';
   const osrmUrl = process.env.OSRM_URL ?? 'http://localhost:5001';
   if (!(drivers > 0) || !['normal', 'busy'].includes(profile) || Number.isNaN(hh) || Number.isNaN(mm)) throw new Error('Argumentos inválidos');
-  const rng = mulberry32(seed);
+  const sims: SimDriver[] = [];
+  let shutdown: () => void = () => { sims.forEach(s => s.stop()); process.exit(0); };
+  process.once('SIGINT', () => shutdown());
 
   // El admin también pasa donde se pide operador: un solo login sirve para el alta y para los pedidos.
   const login = await fetch(`${baseUrl}/auth/operator/login`, {
@@ -40,7 +42,6 @@ async function main(): Promise<void> {
   const z = cfg.centralZone;
   const central = z.length ? { lat: z.reduce((s, p) => s + p.lat, 0) / z.length, lon: z.reduce((s, p) => s + p.lon, 0) / z.length } : undefined;
 
-  const sims: SimDriver[] = [];
   for (let i = 1; i <= drivers; i++) {
     const username = `sim${String(i).padStart(2, '0')}`, password = `sim-${seed}-${username}`;
     const vr = await api('POST', '/admin/vehicles', { plate: `SIM${String(i).padStart(3, '0')}`, label: `Sim ${i}` });
@@ -53,17 +54,18 @@ async function main(): Promise<void> {
       const d = ((await (await api('GET', '/admin/drivers')).json()) as { id: string; username: string }[]).find(x => x.username === username);
       if (d) await api('PUT', `/admin/drivers/${d.id}`, { username, password, name: `Sim ${i}`, vehicleIds: [vehicleId] });
     } else if (dr.status !== 201) throw new Error(`No se pudo crear a ${username}: HTTP ${dr.status}`);
-    sims.push(new SimDriver({ baseUrl, username, password, rng, osrmUrl, central, behavior: { accept: 0.75, reject: 0.1, ignore: 0.15, dropPerHour: 0.5 } }));
+    sims.push(new SimDriver({ baseUrl, username, password, rng: mulberry32(seed + i), osrmUrl, central, behavior: { accept: 0.75, reject: 0.1, ignore: 0.15, dropPerHour: 0.5 } }));
   }
   await Promise.all(sims.map(s => s.start().catch(e => console.error(String(e)))));
 
-  const stopOrders = startOrderGenerator({ baseUrl, token, rng, profile, central, startMinutes: hh * 60 + mm, inPersonShare: 0.3, onError: e => console.error(String(e)) });
+  const stopOrders = startOrderGenerator({ baseUrl, token, rng: mulberry32(seed + 10_000), profile, central, startMinutes: hh * 60 + mm, inPersonShare: 0.3, onError: e => console.error(String(e)) });
 
   // Estado para la línea de resumen: snapshot + deltas del WS de operador.
   const moviles = new Map<string, MovilView>(); let queueLen = 0;
   const ows = new (globalThis as unknown as { WebSocket: new (u: string) => { onmessage: ((e: { data: unknown }) => void) | null; close(): void } }).WebSocket(`${baseUrl.replace(/^http/, 'ws')}/ws?token=${token}`);
   ows.onmessage = e => {
-    const m = JSON.parse(String(e.data)) as ToOperator;
+    let m: ToOperator;
+    try { m = JSON.parse(String(e.data)) as ToOperator; } catch { return; }
     if (m.t === 'snapshot') { moviles.clear(); m.moviles.forEach(v => moviles.set(v.driverId, v)); queueLen = m.queue.length; }
     else if (m.t === 'movil') moviles.set(m.movil.driverId, m.movil);
     else if (m.t === 'movil_gone') moviles.delete(m.driverId);
@@ -78,7 +80,7 @@ async function main(): Promise<void> {
     } catch (e) { console.error(String(e)); }
   }, 30_000);
 
-  await new Promise<void>(res => { setTimeout(res, minutes * 60_000); process.once('SIGINT', () => res()); });
+  await new Promise<void>(res => { setTimeout(res, minutes * 60_000); shutdown = () => res(); });
   clearInterval(status); stopOrders(); ows.close(); sims.forEach(s => s.stop());
   process.exit(0);
 }

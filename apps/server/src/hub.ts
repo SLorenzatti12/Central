@@ -11,7 +11,7 @@ declare module 'fastify' {
 }
 
 export const offerMsg = (o: Order): Extract<ToDriver, { t: 'offer' }> => ({
-  t: 'offer', orderId: o.id, address: o.address, observation: o.observation, payment: o.payment,
+  t: 'offer', orderId: o.id, address: o.address, pickup: o.pickup, observation: o.observation, payment: o.payment,
   scheduledAt: o.scheduledAt?.toISOString() ?? null, deadline: o.offerDeadline!.toISOString(),
 });
 
