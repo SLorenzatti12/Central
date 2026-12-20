@@ -5,6 +5,7 @@ import { createDb } from './db.js';
 import { migrate } from './migrate.js';
 import { buildApp } from './app.js';
 import { getConfig, saveConfig } from './repos/config.js';
+import { insertOrder } from './repos/orders.js';
 import { createDriver, createOperator, createVehicle, linkDriverVehicle } from './repos/people.js';
 
 const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
@@ -122,6 +123,26 @@ describe('hub', () => {
     d.ws.send(JSON.stringify({ t: 'offer_reply', orderId: 'o2', accept: true }));
     await tick(120);
     expect(log).toEqual(['start o1', 'end o1', 'start o2', 'end o2']);
+  });
+
+  it('restart resumes unexpired offer on driver reconnect', async () => {
+    const mk = (id: string, p: object) => ({ id, status: 'pending', address: 'Calle 1', pickup: { lat: 0.5, lon: 0.5 },
+      observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null, scheduledAt: null,
+      driverId: null, offerDeadline: null, everManual: false, createdAt: new Date(), finishedAt: null, cancelReason: null, ...p } as const);
+    const deadline = new Date(Date.now() + 30_000);
+    await insertOrder(sql, { ...mk('o1', { status: 'offered', driverId: 'd1', offerDeadline: deadline }) } as never, 'op1');
+    await insertOrder(sql, mk('o2', {}) as never, 'op1');
+    const old = app; // servidor "reiniciado": flota y hub nuevos
+    app = await buildApp({ sql, eta: { etas: async from => ({ etaSec: new Map(from.map(f => [f.id, 1])), degraded: false }) }, audioDir: '/tmp' });
+    try {
+      await app.ready();
+      const d = await connect(drTok);
+      expect(await d.waitFor('offer')).toMatchObject({ orderId: 'o1', deadline: deadline.toISOString() });
+      expect(app.fleet.get('d1')?.pendingOfferOrderId).toBe('o1');
+      d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();
+      await app.dispatcher.dispatch('o2');
+      expect((await sql`select status from orders where id = 'o2'`)[0]!.status).toBe('manual');
+    } finally { await app.close(); app = old; }
   });
 
   it('logout removes the driver, closes the socket and tells operators', async () => {

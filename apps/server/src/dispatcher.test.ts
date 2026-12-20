@@ -208,6 +208,33 @@ describe('dispatcher', () => {
     expect(await rejections('d1')).toBe(1);
   });
 
+  it('stale pending goes manual in tick', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 });
+    now = at(60); // d1 sin señal en la fila → queue_confirm que nadie contesta
+    const q = await order({ channel: 'in_person' });
+    const lost = await order(); // p.ej. dispatch que falló después de pasar a pending
+    await d.dispatch(q.id);
+    expect(toOps).toContainEqual({ t: 'queue_confirm', orderId: q.id, driverId: 'd1' });
+    now = at(59); await d.runTickOnce();
+    expect([await status(q.id), await status(lost.id)]).toEqual(['pending', 'pending']);
+    now = at(2); await d.runTickOnce();
+    expect([await status(q.id), await status(lost.id)]).toEqual(['manual', 'manual']);
+    expect(toOps.some(m => m.t === 'order' && m.order.id === q.id && m.order.status === 'manual')).toBe(true);
+    await d.confirmQueue(q.id, 'd1', true); // respuesta tardía: ignorada
+    expect(await status(q.id)).toBe('manual');
+  });
+
+  it('positive confirm on a movil no longer eligible drops it from the queue', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 });
+    now = at(60);
+    const o = await order({ channel: 'in_person' });
+    await d.dispatch(o.id);
+    app.fleet.setPendingOffer('d1', 'otro');
+    await d.confirmQueue(o.id, 'd1', true);
+    expect(app.fleet.queue()).toEqual([]);
+    expect(await status(o.id)).toBe('manual');
+  });
+
   it('no candidates goes manual', async () => {
     const o = await order();
     await d.dispatch(o.id);

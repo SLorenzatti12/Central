@@ -2,9 +2,9 @@ import { decideDispatch, eligible, isSanctioned, needsAutoSanction, type Dispatc
 import type { Sql } from './db.js';
 import type { EtaProvider } from './eta.js';
 import type { Fleet } from './fleet.js';
-import type { Hub } from './hub.js';
+import { offerMsg, type Hub } from './hub.js';
 import { getConfig } from './repos/config.js';
-import { StaleOrder, dueScheduled, expiredOffers, getOrder, transitionOrder } from './repos/orders.js';
+import { StaleOrder, dueScheduled, expiredOffers, getOrder, stalePending, transitionOrder } from './repos/orders.js';
 import { activeSanctions, insertSanction, lastAutoSanctionFrom, recordRejection, rejectionsSince } from './repos/sanctions.js';
 
 declare module 'fastify' {
@@ -54,7 +54,8 @@ export class Dispatcher {
     const from = eligible(order, moviles, sanctions, now, cfg).flatMap(m => (m.lastFix ? [{ id: m.driverId, pos: m.lastFix.pos }] : []));
     const { etaSec, degraded } = from.length ? await this.d.eta.etas(from, order.pickup) : { etaSec: new Map<string, number>(), degraded: false };
     if (degraded) hub.toOperators({ t: 'warning', text: 'Servicio de rutas no disponible: tiempos estimados por distancia.' });
-    const dec = decideDispatch({ order, moviles, queue: fleet.queue(), sanctions, etaSec, now, cfg, skipQueue });
+    // Lista fresca: durante la consulta de ETAs el estado de la flota pudo cambiar.
+    const dec = decideDispatch({ order, moviles: fleet.list(), queue: fleet.queue(), sanctions, etaSec, now, cfg, skipQueue });
     if (dec.kind === 'offer') { await this.offer(order, dec.driverId, cfg, SYSTEM); return; }
     if (dec.kind === 'confirm_queue') {
       hub.toOperators({ t: 'queue_confirm', orderId, driverId: dec.driverId });
@@ -82,10 +83,7 @@ export class Dispatcher {
     const o = await this.transition(order.id, { type: 'offer', driverId, deadline }, actor);
     if (!o) return false;
     this.d.fleet.setPendingOffer(driverId, o.id);
-    this.d.hub.toDriver(driverId, {
-      t: 'offer', orderId: o.id, address: o.address, observation: o.observation, payment: o.payment,
-      scheduledAt: o.scheduledAt?.toISOString() ?? null, deadline: deadline.toISOString(),
-    });
+    this.d.hub.toDriver(driverId, offerMsg(o));
     this.d.hub.pushMovil(driverId);
     return true;
   }
@@ -99,7 +97,8 @@ export class Dispatcher {
       const cfg = await getConfig(sql);
       const ok = eligible(order, fleet.list(), await activeSanctions(sql, now), now, cfg, { ignoreSignal: true }).some(m => m.driverId === driverId);
       if (present && ok && await this.offer(order, driverId, cfg, SYSTEM)) return;
-      if (!present && fleet.dropFromQueue(driverId)) hub.toOperators({ t: 'queue', queue: fleet.queue() });
+      // Ausente o ya no elegible: sale de la fila para no volver a ser cabeza.
+      if ((!present || !ok) && fleet.dropFromQueue(driverId)) hub.toOperators({ t: 'queue', queue: fleet.queue() });
       await this.doDispatch(orderId, new Set([driverId]));
     });
   }
@@ -158,7 +157,11 @@ export class Dispatcher {
   }
 
   /** Lanza StaleOrder si el pedido no se puede cancelar (la ruta responde 409). */
-  async cancel(orderId: string, reason: string, actor: string): Promise<void> {
+  cancel(orderId: string, reason: string, actor: string): Promise<void> {
+    return this.serial(() => this.doCancel(orderId, reason, actor));
+  }
+
+  private async doCancel(orderId: string, reason: string, actor: string): Promise<void> {
     const o = await transitionOrder(this.d.sql, orderId, { type: 'cancel', reason }, this.d.now(), actor);
     this.d.hub.toOperators({ t: 'order', order: o });
     if (!o.driverId) return;
@@ -213,6 +216,10 @@ export class Dispatcher {
     });
     await each(async () => dueScheduled(sql, this.d.now(), (await getConfig(sql)).scheduledLeadMin), async o => {
       if (await this.transition(o.id, { type: 'dispatch' }, SYSTEM)) await this.dispatch(o.id);
+    });
+    // Pendiente sin movimiento (despacho fallido, queue_confirm sin respuesta, reinicio a mitad): a manual.
+    await each(async () => stalePending(sql, new Date(this.d.now().getTime() - (await getConfig(sql)).offerTimeoutSec * 1000)), async o => {
+      await this.transition(o.id, { type: 'to_manual', reason: 'no_candidates' }, SYSTEM);
     });
     for (const m of fleet.list()) {
       const v = hub.view(m); const key = `${v.signal}|${v.sanctioned}`;

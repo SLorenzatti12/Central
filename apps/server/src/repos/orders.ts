@@ -23,10 +23,10 @@ function toOrder(r: Record<string, any>): Order {
 export async function insertOrder(sql: Sql, o: Order, actor: string): Promise<void> {
   await sql.begin(async tx => {
     await tx`insert into orders (id, status, address, pickup_lat, pickup_lon, observation, filters, payment, prepaid,
-        channel, phone, scheduled_at, driver_id, offer_deadline, ever_manual, created_at, finished_at, cancel_reason)
+        channel, phone, scheduled_at, driver_id, offer_deadline, ever_manual, created_at, finished_at, cancel_reason, updated_at)
       values (${o.id}, ${o.status}, ${o.address}, ${o.pickup.lat}, ${o.pickup.lon}, ${o.observation}, ${o.filters},
         ${o.payment}, ${o.prepaid}, ${o.channel}, ${o.phone}, ${o.scheduledAt}, ${o.driverId}, ${o.offerDeadline},
-        ${o.everManual}, ${o.createdAt}, ${o.finishedAt}, ${o.cancelReason})`;
+        ${o.everManual}, ${o.createdAt}, ${o.finishedAt}, ${o.cancelReason}, ${o.createdAt})`;
     await tx`insert into order_events (order_id, at, event, actor)
       values (${o.id}, ${o.createdAt}, ${tx.json({ type: 'created' })}, ${actor})`;
   });
@@ -71,6 +71,19 @@ export async function activeOrders(sql: Sql, now: Date): Promise<Order[]> {
 export async function expiredOffers(sql: Sql, now: Date): Promise<Order[]> {
   const rows = await sql`select * from orders where status = 'offered' and offer_deadline < ${now} order by offer_deadline`;
   return rows.map(toOrder);
+}
+
+/** Pendientes sin movimiento desde `before`: nadie se está ocupando de ellos. */
+export async function stalePending(sql: Sql, before: Date): Promise<Order[]> {
+  const rows = await sql`select * from orders where status = 'pending' and updated_at < ${before} order by updated_at`;
+  return rows.map(toOrder);
+}
+
+/** Oferta vigente de un chofer (para reanudarla tras un reinicio del servidor). */
+export async function offeredTo(sql: Sql, driverId: string, now: Date): Promise<Order | null> {
+  const [r] = await sql`select * from orders where status = 'offered' and driver_id = ${driverId} and offer_deadline > ${now}
+    order by offer_deadline desc limit 1`;
+  return r ? toOrder(r) : null;
 }
 
 export async function dueScheduled(sql: Sql, now: Date, leadMin: number): Promise<Order[]> {

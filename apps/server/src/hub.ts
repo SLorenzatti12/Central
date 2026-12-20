@@ -1,14 +1,19 @@
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Sanction, type ToDriver, type ToOperator } from '@central/core';
+import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Order, type Sanction, type ToDriver, type ToOperator } from '@central/core';
 import { sessionFromToken } from './auth.js';
 import type { Fleet } from './fleet.js';
-import { activeOrders } from './repos/orders.js';
+import { activeOrders, offeredTo } from './repos/orders.js';
 import { activeSanctions } from './repos/sanctions.js';
 
 declare module 'fastify' {
   interface FastifyInstance { fleet: Fleet; hub: Hub }
 }
+
+export const offerMsg = (o: Order): Extract<ToDriver, { t: 'offer' }> => ({
+  t: 'offer', orderId: o.id, address: o.address, observation: o.observation, payment: o.payment,
+  scheduledAt: o.scheduledAt?.toISOString() ?? null, deadline: o.offerDeadline!.toISOString(),
+});
 
 type DriverHandler = (driverId: string, m: DriverMsg) => Promise<void>;
 
@@ -104,13 +109,17 @@ export class Hub {
     const [d] = await sql`select name, attrs from drivers where id = ${id}`;
     const [v] = await sql`select label, attrs from vehicles where id = ${auth.vehicleId}`;
     if (!d || !v) { socket.close(4401, 'unauthorized'); return null; }
+    // Tras un reinicio la flota está vacía pero la oferta vigente sigue en DB: se reanuda.
+    const resumed = this.fleet.get(id)?.pendingOfferOrderId ? null : await offeredTo(sql, id, this.now());
     const old = this.drivers.get(id);
     this.drivers.set(id, socket);
     if (old && old !== socket) old.close(4000, 'replaced');
     const movil = this.fleet.connect(id, auth.vehicleId!, { driver: d.attrs as Filter[], vehicle: v.attrs as Filter[] }, `${v.label} · ${d.name}`);
+    if (resumed) { this.fleet.setPendingOffer(id, resumed.id); this.offers.set(id, offerMsg(resumed)); }
     this.pushMovil(id);
+    const pending = this.fleet.get(id)?.pendingOfferOrderId ?? movil.pendingOfferOrderId;
     const offer = this.offers.get(id);
-    if (movil.pendingOfferOrderId && offer?.orderId === movil.pendingOfferOrderId) this.send(socket, offer);
+    if (pending && offer?.orderId === pending) this.send(socket, offer);
     return {
       onMessage: s => {
         const p = (this.chains.get(id) ?? Promise.resolve())
