@@ -53,8 +53,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/auth/logout', async (req, reply) => {
     const token = bearer(req);
-    const r = token ? await sql`update sessions set revoked_at = now() where token = ${token} and revoked_at is null returning 1` : [];
+    const r = token ? await sql`update sessions set revoked_at = now() where token = ${token} and revoked_at is null returning kind, subject_id` : [];
     if (r.length === 0) return reply.code(401).send({ error: 'unauthorized' });
+    if (r[0]!.kind === 'driver') app.hub.removeDriver(r[0]!.subject_id);
     return { ok: true };
   });
 }

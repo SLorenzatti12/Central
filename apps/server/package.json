@@ -11,11 +11,13 @@
   },
   "dependencies": {
     "@central/core": "workspace:*",
+    "@fastify/websocket": "^11.3.8",
     "fastify": "^5.12.10",
     "postgres": "^3.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.23.16",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"

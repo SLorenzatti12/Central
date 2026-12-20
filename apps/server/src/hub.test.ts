@@ -1,0 +1,123 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import type { WebSocket } from 'ws';
+import { createDb } from './db.js';
+import { migrate } from './migrate.js';
+import { buildApp } from './app.js';
+import { getConfig, saveConfig } from './repos/config.js';
+import { createDriver, createOperator, createVehicle, linkDriverVehicle } from './repos/people.js';
+
+const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
+let app: FastifyInstance;
+let opTok = ''; let drTok = '';
+
+beforeAll(async () => {
+  await migrate(sql);
+  app = await buildApp({ sql, eta: { etas: async () => ({ etaSec: new Map(), degraded: false }) }, audioDir: '/tmp' });
+  await app.ready();
+});
+beforeEach(async () => {
+  await sql`truncate sessions, driver_vehicles, drivers, vehicles, operators, config, orders cascade`;
+  await saveConfig(sql, { centralZone: [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }, { lat: 1, lon: 0 }] });
+  app.deps.config.current = await getConfig(sql);
+  for (const d of app.fleet.list()) app.fleet.remove(d.driverId);
+  await createOperator(sql, { id: 'op1', username: 'ana', password: 'secreto1', role: 'operator' });
+  await createVehicle(sql, { id: 'v1', plate: 'AAA111', label: 'Auto 1' });
+  await createDriver(sql, { id: 'd1', username: 'juan', password: 'secreto1', name: 'Juan' });
+  await linkDriverVehicle(sql, 'd1', 'v1');
+  opTok = (await app.inject({ method: 'POST', url: '/auth/operator/login', payload: { username: 'ana', password: 'secreto1' } })).json().token;
+  drTok = (await app.inject({ method: 'POST', url: '/auth/driver/login', payload: { username: 'juan', password: 'secreto1' } })).json().token;
+});
+afterAll(async () => { await app.close(); await sql.end(); });
+
+type Msg = Record<string, any>;
+interface Client { ws: WebSocket; msgs: Msg[]; closed: Promise<number>; waitFor(t: string, from?: number): Promise<Msg> }
+// injectWS (de @fastify/websocket): onInit engancha el colector antes de que llegue el primer mensaje.
+async function connect(token: string): Promise<Client> {
+  const msgs: Msg[] = []; let closed!: Promise<number>;
+  const ws = await app.injectWS(`/ws?token=${token}`, {}, { onInit: (w: WebSocket) => {
+    w.on('message', d => msgs.push(JSON.parse(String(d))));
+    closed = new Promise(r => w.on('close', c => r(c)));
+  } });
+  const waitFor = async (t: string, from = 0): Promise<Msg> => {
+    for (let i = 0; i < 100; i++) { const m = msgs.slice(from).find(x => x.t === t); if (m) return m; await new Promise(r => setTimeout(r, 10)); }
+    throw new Error(`no llegó ${t}: ${JSON.stringify(msgs)}`);
+  };
+  return { ws, msgs, closed, waitFor };
+}
+const tick = (ms = 50) => new Promise(r => setTimeout(r, ms));
+
+describe('hub', () => {
+  it('rejects missing/invalid token with 4401', async () => {
+    const c = await connect('nope');
+    expect(await c.closed).toBe(4401);
+  });
+
+  it('reconnect sends snapshot', async () => {
+    const d = await connect(drTok); d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 }));
+    const o = await connect(opTok);
+    const s = await o.waitFor('snapshot');
+    expect(s.moviles).toHaveLength(1);
+    expect(s.moviles[0]).toMatchObject({ driverId: 'd1', label: 'Auto 1 · Juan' });
+    expect(s.orders).toEqual([]); expect(s.queue).toHaveLength(1); expect(s.sanctions).toEqual([]);
+    o.ws.close();
+    const o2 = await connect(opTok);
+    expect((await o2.waitFor('snapshot')).moviles).toHaveLength(1);
+  });
+
+  it('free movil inside zone joins queue and operators are told', async () => {
+    const o = await connect(opTok); await o.waitFor('snapshot');
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 }));
+    const q = await o.waitFor('queue');
+    expect(q.queue.map((e: Msg) => e.driverId)).toEqual(['d1']);
+    expect((await o.waitFor('movil')).movil.signal).toBeDefined();
+  });
+
+  it('driver reconnect keeps queue place and re-sends pending offer', async () => {
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();
+    app.fleet.setPendingOffer('d1', 'o1');
+    const offer = { t: 'offer', orderId: 'o1', address: 'X', observation: null, payment: 'cash', scheduledAt: null, deadline: new Date().toISOString() };
+    app.hub.toDriver('d1', offer as any);
+    await d.waitFor('offer');
+    d.ws.terminate(); await d.closed; await tick(); // corte de red: sin handshake de cierre
+    expect(app.fleet.get('d1')?.connected).toBe(false);
+    expect(app.fleet.queue()).toHaveLength(1);
+    const d2 = await connect(drTok);
+    expect(await d2.waitFor('offer')).toMatchObject({ orderId: 'o1' });
+    expect(app.fleet.queue()).toHaveLength(1);
+  });
+
+  it('new socket for same driver replaces the old one (4000)', async () => {
+    const d1 = await connect(drTok); await tick(); const d2 = await connect(drTok);
+    expect(await d1.closed).toBe(4000);
+    await tick(); expect(app.fleet.get('d1')?.connected).toBe(true);
+    void d2;
+  });
+
+  it('invalid driver message is ignored', async () => {
+    const d = await connect(drTok); await tick();
+    d.ws.send('not json'); d.ws.send(JSON.stringify({ t: 'fix', lat: 'x', lon: 1 }));
+    d.ws.send(JSON.stringify({ t: 'state', state: 'busy' })); await tick();
+    expect(app.fleet.get('d1')?.state).toBe('busy'); // la conexión sigue y procesa el válido
+  });
+
+  it('forwards every parsed message to the registered handler', async () => {
+    const got: unknown[] = [];
+    app.hub.onDriverMsg(async (id, m) => { got.push([id, m]); });
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'offer_reply', orderId: 'o1', accept: true })); await tick();
+    expect(got).toEqual([['d1', { t: 'offer_reply', orderId: 'o1', accept: true }]]);
+  });
+
+  it('logout removes the driver, closes the socket and tells operators', async () => {
+    const o = await connect(opTok); await o.waitFor('snapshot');
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await o.waitFor('queue');
+    await app.inject({ method: 'POST', url: '/auth/logout', headers: { authorization: `Bearer ${drTok}` } });
+    expect((await o.waitFor('movil_gone')).driverId).toBe('d1');
+    await d.closed;
+    expect(app.fleet.get('d1')).toBeUndefined(); expect(app.fleet.queue()).toEqual([]);
+  });
+});

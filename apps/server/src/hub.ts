@@ -1,0 +1,114 @@
+import type { FastifyInstance } from 'fastify';
+import type { WebSocket } from 'ws';
+import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Sanction, type ToDriver, type ToOperator } from '@central/core';
+import { sessionFromToken } from './auth.js';
+import type { Fleet } from './fleet.js';
+import { activeOrders } from './repos/orders.js';
+import { activeSanctions } from './repos/sanctions.js';
+
+declare module 'fastify' {
+  interface FastifyInstance { fleet: Fleet; hub: Hub }
+}
+
+type DriverHandler = (driverId: string, m: DriverMsg) => Promise<void>;
+
+export class Hub {
+  private drivers = new Map<string, WebSocket>();
+  private operators = new Set<WebSocket>();
+  private offers = new Map<string, Extract<ToDriver, { t: 'offer' }>>();
+  private sanctions: Sanction[] = [];
+  private handler: DriverHandler | null = null;
+
+  constructor(private app: FastifyInstance, private fleet: Fleet) {}
+
+  private now = (): Date => this.app.deps.now?.() ?? new Date();
+  onDriverMsg(h: DriverHandler): void { this.handler = h; }
+
+  view(m: Movil): MovilView {
+    const now = this.now();
+    return { ...m, signal: hasSignal(m, now, this.app.getConfig()), sanctioned: isSanctioned(m.driverId, this.sanctions, now), label: this.fleet.label(m.driverId) };
+  }
+
+  private send(ws: WebSocket | undefined, msg: ToDriver | ToOperator): void {
+    if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+  }
+
+  toDriver(driverId: string, msg: ToDriver): void {
+    if (msg.t === 'offer') this.offers.set(driverId, msg);
+    else if (msg.t === 'offer_closed' && this.offers.get(driverId)?.orderId === msg.orderId) this.offers.delete(driverId);
+    this.send(this.drivers.get(driverId), msg);
+  }
+  toAllDrivers(msg: ToDriver): void { for (const id of this.drivers.keys()) this.toDriver(id, msg); }
+  toOperators(msg: ToOperator): void { for (const ws of this.operators) this.send(ws, msg); }
+
+  /** Logout del chofer: sale de la flota y de la fila, y se cierra su socket. */
+  removeDriver(driverId: string): void {
+    this.fleet.remove(driverId); this.offers.delete(driverId);
+    const ws = this.drivers.get(driverId); this.drivers.delete(driverId);
+    ws?.close(4001, 'logout');
+    this.toOperators({ t: 'movil_gone', driverId });
+    this.toOperators({ t: 'queue', queue: this.fleet.queue() });
+  }
+
+  private pushMovil(driverId: string, queueChanged = false): void {
+    const m = this.fleet.get(driverId);
+    if (m) this.toOperators({ t: 'movil', movil: this.view(m) });
+    if (queueChanged) this.toOperators({ t: 'queue', queue: this.fleet.queue() });
+  }
+
+  private async snapshot(ws: WebSocket): Promise<void> {
+    const now = this.now();
+    this.sanctions = await activeSanctions(this.app.deps.sql, now);
+    const orders = await activeOrders(this.app.deps.sql, now);
+    this.send(ws, { t: 'snapshot', moviles: this.fleet.list().map(m => this.view(m)), orders, queue: this.fleet.queue(), sanctions: this.sanctions });
+  }
+
+  private async handleDriver(driverId: string, raw: string): Promise<void> {
+    const m = parseDriverMsg(raw);
+    if (!m) { this.app.log.warn({ driverId }, 'mensaje de chofer inválido ignorado'); return; }
+    const now = this.now();
+    if (m.t === 'fix') this.pushMovil(driverId, this.fleet.fix(driverId, { lat: m.lat, lon: m.lon }, now));
+    else if (m.t === 'state') this.pushMovil(driverId, this.fleet.setState(driverId, m.state, now));
+    if (this.handler) await this.handler(driverId, m);
+  }
+
+  async routes(app: FastifyInstance): Promise<void> {
+    app.get<{ Querystring: { token?: string } }>('/ws', { websocket: true }, (socket, req) => {
+      // Los listeners se enganchan ya; los mensajes esperan a que termine la autenticación (orden preservado).
+      const ready = this.accept(socket, req.query.token).catch(e => { app.log.error(e); socket.close(1011); return null; });
+      socket.on('message', raw => void ready.then(ctx => ctx?.onMessage(String(raw))));
+      socket.on('close', () => void ready.then(ctx => ctx?.onClose()));
+    });
+  }
+
+  private async accept(socket: WebSocket, token: string | undefined): Promise<{ onMessage(s: string): Promise<void>; onClose(): void } | null> {
+    const sql = this.app.deps.sql;
+    const auth = token ? await sessionFromToken(sql, token) : null;
+    if (!auth) { socket.close(4401, 'unauthorized'); return null; }
+
+    if (auth.kind !== 'driver') {
+      this.operators.add(socket);
+      await this.snapshot(socket);
+      return { onMessage: async () => {}, onClose: () => { this.operators.delete(socket); } };
+    }
+
+    const id = auth.subjectId;
+    const [d] = await sql`select name, attrs from drivers where id = ${id}`;
+    const [v] = await sql`select label, attrs from vehicles where id = ${auth.vehicleId}`;
+    if (!d || !v) { socket.close(4401, 'unauthorized'); return null; }
+    const old = this.drivers.get(id);
+    this.drivers.set(id, socket);
+    if (old && old !== socket) old.close(4000, 'replaced');
+    const movil = this.fleet.connect(id, auth.vehicleId!, { driver: d.attrs as Filter[], vehicle: v.attrs as Filter[] }, `${v.label} · ${d.name}`);
+    this.pushMovil(id);
+    const offer = this.offers.get(id);
+    if (movil.pendingOfferOrderId && offer?.orderId === movil.pendingOfferOrderId) this.send(socket, offer);
+    return {
+      onMessage: async s => { try { await this.handleDriver(id, s); } catch (e) { this.app.log.error(e); } },
+      onClose: () => {
+        if (this.drivers.get(id) !== socket) return; // reemplazado o logout: no tocar al socket nuevo
+        this.drivers.delete(id); this.fleet.disconnect(id); this.pushMovil(id);
+      },
+    };
+  }
+}
