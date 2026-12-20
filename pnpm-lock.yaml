@@ -216,6 +216,25 @@ importers:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@22.20.8)
 
+  apps/simulator:
+    dependencies:
+      '@central/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.20.8)
+
   packages/core:
     devDependencies:
       typescript:
