@@ -3,10 +3,11 @@ Sistema de asignación de viajes
 
 Sistema de despacho para una remisería de San Francisco (Córdoba, Argentina): recibe pedidos, ofrece el viaje al móvil con menor tiempo de llegada por calles (OSRM), maneja la fila de la central, despacho manual, sanciones, programados, mensajería y cierre de turno.
 
-**Estado: la Fase 1 es sólo simulación.** Hoy existen el servidor de despacho y un simulador headless (choferes y pedidos virtuales); la consola del operador y la app de choferes son los planes siguientes.
+**Estado: la Fase 1 es sólo simulación.** Hoy existen el servidor de despacho, un simulador headless (choferes y pedidos virtuales) y la consola del operador; la app de choferes es el plan siguiente.
 
 - Diseño: [docs/superpowers/specs/2026-12-20-remiseria-fase1-design.md](docs/superpowers/specs/2026-12-20-remiseria-fase1-design.md)
 - Plan 1 (núcleo: servidor + simulador): [docs/superpowers/plans/2026-12-20-fase1-plan1-nucleo-servidor.md](docs/superpowers/plans/2026-12-20-fase1-plan1-nucleo-servidor.md)
+- Plan 2 (consola del operador): [docs/superpowers/plans/2026-12-21-fase1-plan2-consola.md](docs/superpowers/plans/2026-12-21-fase1-plan2-consola.md)
 
 ## Estructura
 
@@ -15,6 +16,7 @@ Sistema de despacho para una remisería de San Francisco (Córdoba, Argentina): 
 | `packages/core` (`@central/core`) | Lógica de dominio pura y protocolo WebSocket |
 | `apps/server` (`@central/server`) | Fastify (HTTP + WebSocket) + Postgres |
 | `apps/simulator` (`@central/simulator`) | Choferes y pedidos virtuales contra la API real |
+| `apps/console` (`@central/console`) | Consola web del operador (React + Vite) |
 
 ## Requisitos
 
@@ -26,6 +28,8 @@ Sistema de despacho para una remisería de San Francisco (Córdoba, Argentina): 
 corepack pnpm install
 cp .env.example .env
 ```
+
+`pnpm-workspace.yaml` ya permite el build de esbuild (`allowBuilds`), no hace falta aprobarlo a mano.
 
 ## OSRM (una sola vez)
 
@@ -73,6 +77,40 @@ SIM_ADMIN_USER=admin SIM_ADMIN_PASS=... \
 | `--seed` | 42 | semilla del azar (corridas repetibles) |
 
 Variables: `SIM_ADMIN_USER` y `SIM_ADMIN_PASS` (obligatorias, un usuario admin), `SIM_BASE_URL` (default `http://localhost:3000`), `OSRM_URL` (default `http://localhost:5001`). Cada 30 s imprime pedidos por estado, móviles y largo de la fila. `Ctrl+C` lo detiene.
+
+## Consola
+
+Con el servidor andando (ver arriba), idealmente con el simulador corriendo para ver móviles y pedidos:
+
+```sh
+corepack pnpm --filter @central/console dev   # http://localhost:5173
+```
+
+Se entra con el admin creado por `seed` (`ADMIN_USER` / `ADMIN_PASS`). El operador puede:
+
+- cargar pedidos
+- ver el mapa en vivo de móviles y pedidos
+- despacho manual: alarma y candidatos ordenados por ETA
+- mandar mensajes de texto y audio
+- sancionar móviles
+- cerrar el turno
+
+El rol admin tiene además la pestaña Administración (choferes, autos, lugares y parámetros).
+
+Colores del mapa:
+
+| Color | Significado |
+|---|---|
+| Amarillo | móvil libre |
+| Amarillo con punto negro | libre, sin señal |
+| Azul | ocupado |
+| Blanco | desconectado |
+| Borde rojo | sancionado |
+| Verde (pedido) | pedido en despacho manual |
+
+Sin conexión: aparece un banner y la consola reconecta sola; un pedido cargado mientras tanto queda en espera y se envía al volver, sin duplicarse.
+
+El proxy `/api` es sólo de desarrollo (Vite); servirlo en producción es parte de la etapa de puesta en marcha.
 
 ## Tests
 
