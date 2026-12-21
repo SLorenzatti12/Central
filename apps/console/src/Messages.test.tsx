@@ -34,6 +34,7 @@ describe('Messages', () => {
     const fetchMock = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue({ ok: true, blob: async () => new Blob(['a']) });
     vi.stubGlobal('fetch', fetchMock);
     URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
     render(<Messages live={liveOf()} />);
     await userEvent.click(await screen.findByRole('button', { name: '▶ Escuchar' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
@@ -56,5 +57,26 @@ describe('Messages', () => {
     render(<Messages live={liveOf()} />);
     expect(screen.getByRole('button', { name: 'Grabar' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Grabar' })).toHaveAttribute('title', 'Micrófono no disponible');
+  });
+
+  it('un 401 al bajar el audio cierra la sesión', async () => {
+    apiMock.mockResolvedValue([msg('1', { from: 'd1', text: null, audioUrl: '/audio/a1' })]);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }));
+    const out = vi.fn();
+    window.addEventListener('central:logout', out);
+    render(<Messages live={liveOf()} />);
+    await userEvent.click(await screen.findByRole('button', { name: '▶ Escuchar' }));
+    await waitFor(() => expect(out).toHaveBeenCalled());
+    window.removeEventListener('central:logout', out);
+  });
+
+  it('si el móvil elegido se desconecta, se envía a Todos', async () => {
+    const { rerender } = render(<Messages live={liveOf()} />);
+    await userEvent.selectOptions(screen.getByLabelText('Destinatario'), 'd1');
+    rerender(<Messages live={liveOf({ moviles: { d1: movil('d1', '12', false) } as never })} />);
+    expect(screen.getByLabelText('Destinatario')).toHaveValue('all');
+    await userEvent.type(screen.getByLabelText('Mensaje'), 'hola');
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith('POST', '/messages', { to: 'all', text: 'hola' }));
   });
 });
