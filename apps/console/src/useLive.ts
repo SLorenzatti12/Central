@@ -22,7 +22,12 @@ export function useLive() {
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${window.location.host}/api/ws?token=${encodeURIComponent(token)}`);
       ws.onmessage = (e) => {
-        const m = JSON.parse(e.data as string) as Wire<ToOperator>;
+        let m: Wire<ToOperator>;
+        try {
+          m = JSON.parse(e.data as string) as Wire<ToOperator>;
+        } catch {
+          return;
+        }
         if (m.t === 'snapshot') {
           n = 0;
           setStatus('online');

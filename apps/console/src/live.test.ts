@@ -25,6 +25,11 @@ describe('apply', () => {
     expect(Object.keys(s.orders)).toEqual(['B']);
   });
 
+  it('snapshot ignora pedidos finalizados o cancelados', () => {
+    const s = apply(EMPTY, snap([order('A', 'finished'), order('B', 'cancelled'), order('C', 'manual')]));
+    expect(Object.keys(s.orders)).toEqual(['C']);
+  });
+
   it('sanción levantada se borra', () => {
     const sanction = { id: 'S', liftedAt: null } as never;
     let s = apply(EMPTY, { t: 'sanction', sanction });

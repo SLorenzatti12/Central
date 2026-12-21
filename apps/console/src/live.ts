@@ -19,14 +19,16 @@ const without = <T,>(r: Record<string, T>, k: string): Record<string, T> => {
   return rest;
 };
 
+const live = (o: Wire<Order>) => o.status !== 'finished' && o.status !== 'cancelled';
+
 export function apply(s: Live, m: Wire<ToOperator>): Live {
   switch (m.t) {
     case 'snapshot':
-      return { ...s, moviles: byKey(m.moviles, (x) => x.driverId), orders: byKey(m.orders, (x) => x.id), queue: m.queue, sanctions: byKey(m.sanctions, (x) => x.id) };
+      return { ...s, moviles: byKey(m.moviles, (x) => x.driverId), orders: byKey(m.orders.filter(live), (x) => x.id), queue: m.queue, sanctions: byKey(m.sanctions, (x) => x.id) };
     case 'order':
-      return m.order.status === 'finished' || m.order.status === 'cancelled'
-        ? { ...s, orders: without(s.orders, m.order.id) }
-        : { ...s, orders: { ...s.orders, [m.order.id]: m.order } };
+      return live(m.order)
+        ? { ...s, orders: { ...s.orders, [m.order.id]: m.order } }
+        : { ...s, orders: without(s.orders, m.order.id) };
     case 'movil':
       return { ...s, moviles: { ...s.moviles, [m.movil.driverId]: m.movil } };
     case 'movil_gone':
