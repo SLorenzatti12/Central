@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LatLon } from '@central/core';
 import { ApiError, Offline, api, errorText } from './api';
 
-const FILTERS = [
+export const FILTERS = [
   ['transfer', 'Transferencia'], ['trunk', 'Baúl'], ['vip', 'VIP'], ['female_driver', 'Chofer mujer'], ['ac', 'Aire acondicionado'],
   ['debit', 'Débito'], ['no_gnc', 'Sin GNC'], ['wheelchair', 'Silla de ruedas'], ['tickets', 'Emite ticket'],
 ] as const;

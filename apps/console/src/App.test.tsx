@@ -35,4 +35,18 @@ describe('App', () => {
     await submit();
     expect(await screen.findByRole('heading', { name: 'Central' })).toBeInTheDocument();
   });
+
+  it('el operador no ve la pestaña Administración; el admin sí', async () => {
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'operator' }));
+    const { unmount } = render(<App />);
+    await submit();
+    await screen.findByRole('heading', { name: 'Central' });
+    expect(screen.queryByRole('button', { name: 'Administración' })).toBeNull();
+    unmount();
+    sessionStorage.clear();
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'admin' }));
+    render(<App />);
+    await submit();
+    expect(await screen.findByRole('button', { name: 'Administración' })).toBeInTheDocument();
+  });
 });

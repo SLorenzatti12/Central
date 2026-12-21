@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Admin } from './Admin';
+import { ApiError, api } from './api';
+
+vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: vi.fn() }));
+const mock = vi.mocked(api);
+const cfg = { offerTimeoutSec: 30, scheduledLeadMin: 30, signalLostAfterSec: 90, autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 30, centralZone: [] };
+
+beforeEach(() => {
+  mock.mockReset();
+  mock.mockImplementation((m: string, path: string) =>
+    Promise.resolve(path === '/admin/vehicles' ? [{ id: 'v1', plate: 'AA1', label: 'Auto 1', attrs: [], active: true }] : path === '/admin/config' ? cfg : []) as never);
+});
+
+describe('Admin', () => {
+  it('crear chofer postea usuario, nombre, contraseña y autos', async () => {
+    render(<Admin onPickRequest={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Usuario'), 'juan');
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Juan');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'secreto1');
+    await userEvent.click(await screen.findByLabelText('Auto 1 (AA1)'));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar chofer' }));
+    expect(mock).toHaveBeenCalledWith('POST', '/admin/drivers', { username: 'juan', name: 'Juan', password: 'secreto1', attrs: [], vehicleIds: ['v1'], active: true });
+  });
+
+  it('409 muestra Ya existe', async () => {
+    mock.mockImplementation((m: string, path: string) =>
+      m === 'POST' ? Promise.reject(new ApiError(409, 'duplicate')) : Promise.resolve((path === '/admin/config' ? cfg : []) as never));
+    render(<Admin onPickRequest={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Patente'), 'AA1');
+    await userEvent.type(screen.getByLabelText('Etiqueta'), 'Auto 1');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar auto' }));
+    expect(await screen.findByText('Ya existe')).toBeInTheDocument();
+  });
+
+  it('guardar parámetros hace PUT /admin/config sólo con los campos cambiados', async () => {
+    render(<Admin onPickRequest={() => {}} />);
+    const f = await screen.findByLabelText('Segundos de oferta');
+    await userEvent.clear(f);
+    await userEvent.type(f, '45');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+    expect(mock).toHaveBeenCalledWith('PUT', '/admin/config', { offerTimeoutSec: 45 });
+  });
+
+  it('marcar zona junta 4 puntos y los envía como centralZone', async () => {
+    let h: ((p: { lat: number; lon: number }) => boolean) | undefined;
+    render(<Admin onPickRequest={(x) => { h = x; }} />);
+    await screen.findByLabelText('Segundos de oferta');
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar zona' }));
+    const keep = [0, 1, 2, 3].map((i) => { let r = false; act(() => { r = h!({ lat: i, lon: i }); }); return r; });
+    expect(keep).toEqual([true, true, true, false]);
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+    expect(mock).toHaveBeenCalledWith('PUT', '/admin/config', { centralZone: [0, 1, 2, 3].map((i) => ({ lat: i, lon: i })) });
+  });
+});

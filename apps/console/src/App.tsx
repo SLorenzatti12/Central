@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ApiError, Offline, login, session } from './api';
+import { Admin, type PickRequest } from './Admin';
 import type { LatLon } from '@central/core';
 import { MapView } from './MapView';
 import { OrderForm } from './OrderForm';
@@ -51,6 +52,9 @@ function Console() {
   }, []);
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<LatLon | null>(null);
+  const [tab, setTab] = useState<'ops' | 'admin'>('ops');
+  const [adminPick, setAdminPick] = useState<((p: LatLon) => boolean) | null>(null);
+  const requestAdminPick: PickRequest = (h) => setAdminPick(() => h);
   return (
     <div className="console">
       {status !== 'online' && (
@@ -58,13 +62,21 @@ function Console() {
       )}
       <h1>Central</h1>
       <main>
-        <div className="map"><MapView live={live} pick={pick} onPick={picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <div className="map"><MapView live={live} pick={pick} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
         <aside className="panels">
+          {session()?.role === 'admin' && (
+            <nav>
+              <button type="button" aria-pressed={tab === 'ops'} onClick={() => setTab('ops')}>Operación</button>
+              <button type="button" aria-pressed={tab === 'admin'} onClick={() => setTab('admin')}>Administración</button>
+            </nav>
+          )}
+          {tab === 'admin' ? <Admin onPickRequest={requestAdminPick} /> : <>
           <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} />
           <Orders live={live} now={now} />
           <Messages live={live} />
           <Sanctions live={live} now={now} />
           <Shift />
+          </>}
         </aside>
       </main>
       <QueueConfirm live={live} dispatchLocal={dispatchLocal} />
