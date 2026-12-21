@@ -37,6 +37,11 @@ export async function getOrder(sql: Sql, id: string): Promise<Order | null> {
   return r ? toOrder(r) : null;
 }
 
+export async function orderEvents(sql: Sql, id: string): Promise<{ at: Date; event: OrderEvent; actor: string }[]> {
+  const rows = await sql`select at, event, actor from order_events where order_id = ${id} order by at, id`;
+  return rows.map(r => ({ at: r.at, event: r.event, actor: r.actor }));
+}
+
 export async function transitionOrder(sql: Sql, id: string, ev: OrderEvent, now: Date, actor: string): Promise<Order> {
   return sql.begin(async tx => {
     const [cur] = await tx`select * from orders where id = ${id} for update`;

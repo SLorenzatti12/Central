@@ -35,6 +35,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   const { sql } = app.deps;
   const admin = { onRequest: requireAuth('admin') };
 
+  app.get('/central-zone', { onRequest: requireAuth('operator') }, async () => ({ centralZone: app.getConfig().centralZone }));
+
   const driverOut = async (id: string) => {
     const [d] = await sql`select id, username, name, attrs, active from drivers where id = ${id}`;
     if (!d) return null;

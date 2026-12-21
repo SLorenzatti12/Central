@@ -118,4 +118,51 @@ describe('orders api', () => {
     expect(r.json()).toEqual([]);
     expect(fetchImpl).toHaveBeenCalled();
   });
+
+  it('GET /orders/:id/events devuelve el historial en orden', async () => {
+    const id = (await call('POST', '/orders', base)).json().id;
+    const r = await call('GET', `/orders/${id}/events`);
+    expect(r.statusCode).toBe(200);
+    const evs = r.json() as { at: string; event: { type: string }; actor: string }[];
+    expect(evs[0]!.event.type).toBe('created');
+    expect(evs[0]!.actor).toBe('op1');
+    const ats = evs.map(e => Date.parse(e.at));
+    expect(ats).toEqual([...ats].sort((a, b) => a - b));
+    expect((await call('GET', '/orders/nope/events')).statusCode).toBe(404);
+  });
+
+  it('GET /orders/:id/candidates ordena por ETA y excluye ocupados', async () => {
+    vi.spyOn(app.dispatcher, 'dispatch').mockResolvedValue();
+    const etas: Record<string, number> = { a: 300, b: 100, c: 200 };
+    vi.spyOn(app.deps.eta, 'etas').mockImplementation(async from => ({ etaSec: new Map(from.map(f => [f.id, etas[f.id]!])), degraded: false }));
+    for (const id of ['a', 'b', 'c', 'x']) {
+      app.fleet.connect(id, `v${id}`, { driver: [], vehicle: [] }, `Auto ${id}`);
+      app.fleet.fix(id, { lat: -31.43, lon: -62.08 }, NOW);
+    }
+    app.fleet.setState('x', 'busy', NOW);
+    const id = (await call('POST', '/orders', base)).json().id;
+    const r = await call('GET', `/orders/${id}/candidates`);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().candidates.map((c: { etaSec: number }) => c.etaSec)).toEqual([100, 200, 300]);
+    expect(r.json().candidates[0]).toMatchObject({ driverId: 'b', label: 'Auto b' });
+    expect(r.json().degraded).toBe(false);
+    expect((await call('GET', '/orders/nope/candidates')).statusCode).toBe(404);
+    for (const d of ['a', 'b', 'c', 'x']) app.fleet.remove(d);
+  });
+
+  it('POST /orders con el mismo id dos veces crea un solo pedido', async () => {
+    const spy = vi.spyOn(app.dispatcher, 'dispatch').mockResolvedValue();
+    const push = vi.spyOn(app.hub, 'toOperators');
+    const id = '11111111-1111-4111-8111-111111111111';
+    const first = await call('POST', '/orders', { ...base, id });
+    expect(first.statusCode).toBe(201);
+    expect(first.json().id).toBe(id);
+    const second = await call('POST', '/orders', { ...base, id });
+    expect(second.statusCode).toBe(200);
+    expect(second.json().id).toBe(id);
+    const [{ n }] = await sql`select count(*)::int as n from orders where id = ${id}`;
+    expect(n).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
 });

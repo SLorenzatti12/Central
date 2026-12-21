@@ -36,4 +36,9 @@ describe('summarizeShift', () => {
       { id: 'b', scheduledAt: d(20), address: 'x', observation: 'n' },
     ]);
   });
+
+  it('stillManual cuenta pedidos en manual', () => {
+    const s = summarizeShift([mk({ status: 'manual' }), mk({ status: 'manual' }), mk()], from, to);
+    expect(s.stillManual).toBe(2);
+  });
 });

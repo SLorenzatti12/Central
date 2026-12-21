@@ -106,4 +106,11 @@ describe('admin', () => {
     expect((await call('GET', '/admin/config', adm)).json().offerTimeoutSec).toBe(60);
     expect(app.getConfig().offerTimeoutSec).toBe(60);
   });
+
+  it('GET /central-zone responde a operadores', async () => {
+    const r = await call('GET', '/central-zone', op);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().centralZone).toEqual(app.getConfig().centralZone);
+    expect((await app.inject({ method: 'GET', url: '/central-zone' })).statusCode).toBe(401);
+  });
 });

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { eligible } from '@central/core';
 import type { Channel, Filter, LatLon, Order, Payment } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { Conflict } from '../dispatcher.js';
 import { geocode, inCity } from '../geocode.js';
-import { StaleOrder, activeOrders, getOrder, insertOrder, recentAddressesByPhone } from '../repos/orders.js';
+import { activeSanctions } from '../repos/sanctions.js';
+import { StaleOrder, activeOrders, getOrder, insertOrder, orderEvents, recentAddressesByPhone } from '../repos/orders.js';
 
 const FILTERS = ['transfer', 'trunk', 'vip', 'female_driver', 'ac', 'debit', 'no_gnc', 'wheelchair', 'tickets'];
 const PAYMENTS = ['cash', 'transfer', 'debit', 'qr', 'company', 'art'];
@@ -15,7 +17,7 @@ const idParams = { type: 'object', properties: { id: { type: 'string' } } };
 const orderBody = {
   type: 'object', additionalProperties: false, required: ['address', 'pickup', 'filters', 'payment', 'prepaid', 'channel'],
   properties: {
-    address: { ...txt(300), minLength: 1 },
+    id: { type: 'string', format: 'uuid' }, address: { ...txt(300), minLength: 1 },
     pickup: { type: 'object', additionalProperties: false, required: ['lat', 'lon'], properties: { lat: { type: 'number' }, lon: { type: 'number' } } },
     observation: txt(500), filters: { type: 'array', uniqueItems: true, items: { enum: FILTERS } },
     payment: { enum: PAYMENTS }, prepaid: { type: 'boolean' }, channel: { enum: CHANNELS },
@@ -38,9 +40,12 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
   };
   const exists = async (id: string) => (await getOrder(sql, id)) !== null;
 
-  app.post<{ Body: { address: string; pickup: LatLon; observation?: string; filters: Filter[]; payment: Payment; prepaid: boolean; channel: Channel; phone?: string; scheduledAt?: string } }>(
+  app.post<{ Body: { id?: string; address: string; pickup: LatLon; observation?: string; filters: Filter[]; payment: Payment; prepaid: boolean; channel: Channel; phone?: string; scheduledAt?: string } }>(
     '/orders', { ...op, schema: { body: orderBody } }, async (req, reply) => {
       const b = req.body; const t = now();
+      // Alta idempotente: si la respuesta se perdió y la consola reintenta, no se duplica ni se vuelve a despachar.
+      const dup = b.id ? await getOrder(sql, b.id) : null;
+      if (dup) return reply.code(200).send(dup);
       if (!inCity(b.pickup)) return reply.code(400).send({ error: 'outside_city' });
       const address = b.address.trim();
       if (!address) return reply.code(400).send({ error: 'address_required' });
@@ -48,7 +53,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
       if (sched && Number.isNaN(sched.getTime())) return reply.code(400).send({ error: 'invalid_scheduledAt' });
       const future = sched !== null && sched.getTime() > t.getTime();
       const order: Order = {
-        id: randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
+        id: b.id ?? randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
         observation: b.observation?.trim() || null, filters: b.filters, payment: b.payment, prepaid: b.prepaid,
         channel: b.channel, phone: b.phone?.replace(/\D/g, '') || null, scheduledAt: future ? sched : null,
         driverId: null, offerDeadline: null, everManual: false, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
@@ -82,6 +87,20 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
       if (!await exists(req.params.id)) return reply.code(404).send({ error: 'not_found' });
       return guard(reply, async () => { await app.dispatcher.confirmQueue(req.params.id, req.body.driverId, req.body.present); return { ok: true }; });
     });
+
+  app.get<{ Params: { id: string } }>('/orders/:id/events', { ...op, schema: { params: idParams } }, async (req, reply) =>
+    await exists(req.params.id) ? orderEvents(sql, req.params.id) : reply.code(404).send({ error: 'not_found' }));
+
+  app.get<{ Params: { id: string } }>('/orders/:id/candidates', { ...op, schema: { params: idParams } }, async (req, reply) => {
+    const order = await getOrder(sql, req.params.id);
+    if (!order) return reply.code(404).send({ error: 'not_found' });
+    const elig = eligible(order, app.fleet.list(), await activeSanctions(sql, now()), now(), app.getConfig());
+    const from = elig.flatMap(m => (m.lastFix ? [{ id: m.driverId, pos: m.lastFix.pos }] : []));
+    const { etaSec, degraded } = from.length ? await app.deps.eta.etas(from, order.pickup) : { etaSec: new Map<string, number>(), degraded: false };
+    const candidates = elig.map(m => ({ driverId: m.driverId, label: app.fleet.label(m.driverId), etaSec: etaSec.get(m.driverId) ?? null }))
+      .sort((a, b) => (a.etaSec ?? Infinity) - (b.etaSec ?? Infinity));
+    return { candidates, degraded };
+  });
 
   app.get('/orders/active', op, async () => activeOrders(sql, now()));
 

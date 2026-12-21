@@ -1,7 +1,7 @@
 import type { Order } from './types.js';
 
 export interface ShiftSummary {
-  finishedAuto: number; finishedManual: number; cancelled: number;
+  finishedAuto: number; finishedManual: number; cancelled: number; stillManual: number;
   scheduledPending: { id: string; scheduledAt: Date; address: string; observation: string | null }[];
 }
 
@@ -12,6 +12,7 @@ export function summarizeShift(orders: Order[], from: Date, to: Date): ShiftSumm
     finishedAuto: finished.filter((o) => !o.everManual).length,
     finishedManual: finished.filter((o) => o.everManual).length,
     cancelled: orders.filter((o) => o.status === 'cancelled' && inRange(o.cancelledAt)).length,
+    stillManual: orders.filter((o) => o.status === 'manual').length,
     scheduledPending: orders.filter((o) => o.status === 'scheduled' && o.scheduledAt)
       .sort((a, b) => a.scheduledAt!.getTime() - b.scheduledAt!.getTime())
       .map((o) => ({ id: o.id, scheduledAt: o.scheduledAt!, address: o.address, observation: o.observation })),
