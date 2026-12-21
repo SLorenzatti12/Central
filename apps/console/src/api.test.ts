@@ -1,0 +1,46 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, Offline, api, session } from './api';
+
+const reply = (status: number, body: unknown) =>
+  vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+describe('api', () => {
+  it('manda bearer y parsea JSON', async () => {
+    sessionStorage.setItem('central.token', 'tok');
+    sessionStorage.setItem('central.role', 'operator');
+    const f = reply(200, { ok: 1 });
+    vi.stubGlobal('fetch', f);
+    expect(await api('POST', '/orders', { a: 1 })).toEqual({ ok: 1 });
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe('/api/orders');
+    expect(init.headers.Authorization).toBe('Bearer tok');
+    expect(init.body).toBe('{"a":1}');
+  });
+
+  it('401 borra la sesión y emite central:logout', async () => {
+    sessionStorage.setItem('central.token', 'tok');
+    sessionStorage.setItem('central.role', 'operator');
+    vi.stubGlobal('fetch', reply(401, { error: 'unauthorized' }));
+    const onLogout = vi.fn();
+    window.addEventListener('central:logout', onLogout);
+    await expect(api('GET', '/orders')).rejects.toBeInstanceOf(ApiError);
+    window.removeEventListener('central:logout', onLogout);
+    expect(onLogout).toHaveBeenCalled();
+    expect(session()).toBeNull();
+  });
+
+  it('fetch rechazado lanza Offline', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('down')));
+    await expect(api('GET', '/orders')).rejects.toBeInstanceOf(Offline);
+  });
+
+  it('4xx lanza ApiError con code del body', async () => {
+    vi.stubGlobal('fetch', reply(422, { error: 'outside_city' }));
+    await expect(api('POST', '/orders', {})).rejects.toMatchObject({ status: 422, code: 'outside_city' });
+  });
+});

@@ -1,0 +1,3 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+.login { max-width: 280px; margin: 20vh auto; display: grid; gap: 8px; }
+.error { color: #dc2626; }
