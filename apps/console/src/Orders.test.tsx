@@ -77,6 +77,6 @@ describe('Orders', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     await userEvent.type(screen.getByLabelText('Motivo'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('order_not_cancellable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('El pedido ya cambió de estado');
   });
 });

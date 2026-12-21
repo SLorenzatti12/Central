@@ -1,22 +1,26 @@
 import { useState } from 'react';
-import { api } from './api';
+import { api, errorText } from './api';
 import type { Live } from './live';
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-export function Sanctions({ live }: { live: Live }) {
+export function Sanctions({ live, now }: { live: Live; now: Date }) {
   const [driverId, setDriverId] = useState('');
   const [minutes, setMinutes] = useState('30');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const label = (id: string) => live.moviles[id]?.label ?? id;
 
   async function run(fn: () => Promise<unknown>) {
     setError('');
+    setBusy(true);
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'error');
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
     }
   }
   function submit(e: React.FormEvent) {
@@ -35,10 +39,10 @@ export function Sanctions({ live }: { live: Live }) {
     <section>
       <h2>Sanciones</h2>
       <ul>
-        {Object.values(live.sanctions).map((s) => (
+        {Object.values(live.sanctions).filter((s) => new Date(s.until) > now).map((s) => (
           <li key={s.id}>
             {label(s.driverId)} · {s.kind === 'auto' ? 'Automática' : 'Manual'} · hasta {hhmm(s.until)} · {s.reason}{' '}
-            <button onClick={() => void run(() => api('POST', `/sanctions/${s.id}/lift`))}>Levantar</button>
+            <button disabled={busy} onClick={() => void run(() => api('POST', `/sanctions/${s.id}/lift`))}>Levantar</button>
           </li>
         ))}
       </ul>
@@ -51,7 +55,7 @@ export function Sanctions({ live }: { live: Live }) {
         </label>
         <label>Minutos <input type="number" min={1} max={720} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
         <label>Motivo <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
-        <button type="submit">Sancionar</button>
+        <button type="submit" disabled={busy}>Sancionar</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
     </section>

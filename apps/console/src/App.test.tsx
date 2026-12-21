@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
 vi.mock('./MapView', () => ({ MapView: () => null }));
-vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: vi.fn().mockResolvedValue([]) }));
+vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: vi.fn((_m: string, path: string) => Promise.resolve(path === '/shift/last' ? { closure: null } : [])) }));
 vi.mock('./useLive', () => ({ useLive: () => ({ live: { moviles: {}, orders: {}, sanctions: {}, queueConfirm: null, messages: [] }, status: 'online', dispatchLocal: () => {} }) }));
 
 const reply = (status: number, body: unknown) =>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, errorText } from './api';
 
 type Summary = { finishedAuto: number; finishedManual: number; cancelled: number; stillManual: number; scheduledPending: { id: string; scheduledAt: string; address: string }[] };
 type Closure = { closedAt: string; summary: Summary; lostItems: string; complaints: string; notes: string };
@@ -25,6 +25,7 @@ export function Shift() {
   const [text, setText] = useState({ lostItems: '', complaints: '', notes: '' });
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api<{ closure?: Closure | null }>('GET', '/shift/last')
@@ -34,10 +35,13 @@ export function Shift() {
 
   async function run(fn: () => Promise<void>) {
     setError('');
+    setBusy(true);
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'error');
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
     }
   }
   const field = (k: keyof typeof text, name: string) => (
@@ -67,7 +71,7 @@ export function Shift() {
           {field('lostItems', 'Objetos perdidos')}
           {field('complaints', 'Reclamos')}
           {field('notes', 'Observaciones')}
-          <button onClick={() => void run(async () => { await api('POST', '/shift/close', text); setSummary(null); setText({ lostItems: '', complaints: '', notes: '' }); setClosed(true); })}>Confirmar cierre</button>
+          <button disabled={busy} onClick={() => void run(async () => { await api('POST', '/shift/close', text); setSummary(null); setText({ lostItems: '', complaints: '', notes: '' }); setClosed(true); })}>Confirmar cierre</button>
           <button onClick={() => setSummary(null)}>Cancelar</button>
         </div>
       )}

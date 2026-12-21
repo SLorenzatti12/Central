@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, errorText } from './api';
 import type { Live } from './live';
 
 type O = Live['orders'][string];
@@ -45,7 +45,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'error');
+      setError(errorText(e));
     }
   }
   const open = (p: typeof panel) => {

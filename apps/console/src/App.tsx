@@ -63,7 +63,7 @@ function Console() {
           <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} />
           <Orders live={live} now={now} />
           <Messages live={live} />
-          <Sanctions live={live} />
+          <Sanctions live={live} now={now} />
           <Shift />
         </aside>
       </main>

@@ -72,3 +72,16 @@ export async function login(username: string, password: string): Promise<{ role:
   sessionStorage.setItem(ROLE, r.role);
   return { role: r.role };
 }
+
+const ERRORS: Record<string, string> = {
+  already_lifted: 'La sanción ya estaba levantada',
+  reason_required: 'Indicá el motivo',
+  not_found: 'No existe (puede que ya se haya resuelto)',
+  not_pending: 'El pedido ya cambió de estado',
+  outside_city: 'El punto está fuera de San Francisco',
+};
+export function errorText(e: unknown): string {
+  if (e instanceof Offline) return 'Sin conexión';
+  if (e instanceof ApiError) return ERRORS[e.code] ?? (e.status === 409 ? 'El pedido ya cambió de estado' : 'No se pudo completar la acción');
+  return 'No se pudo completar la acción';
+}

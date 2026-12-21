@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, errorText } from './api';
 import { clearQueueConfirm, type Live } from './live';
 
 export function QueueConfirm({ live, dispatchLocal }: { live: Live; dispatchLocal: (fn: (s: Live) => Live) => void }) {
@@ -16,7 +16,7 @@ export function QueueConfirm({ live, dispatchLocal }: { live: Live; dispatchLoca
       await api('POST', `/orders/${q!.orderId}/queue-confirm`, { driverId: q!.driverId, present });
       dispatchLocal(clearQueueConfirm);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'error');
+      setError(errorText(e));
     }
   }
 

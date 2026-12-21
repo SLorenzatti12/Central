@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LatLon } from '@central/core';
-import { ApiError, Offline, api } from './api';
+import { ApiError, Offline, api, errorText } from './api';
 
 const FILTERS = [
   ['transfer', 'Transferencia'], ['trunk', 'Baúl'], ['vip', 'VIP'], ['female_driver', 'Chofer mujer'], ['ac', 'Aire acondicionado'],
@@ -15,7 +15,7 @@ type Body = { id: string; address: string; pickup: LatLon; observation?: string;
 
 const readOutbox = (): Body[] => JSON.parse(localStorage.getItem(OUTBOX) ?? '[]');
 const writeOutbox = (b: Body[]) => localStorage.setItem(OUTBOX, JSON.stringify(b));
-const errText = (e: unknown) => (e instanceof ApiError && e.code === 'outside_city' ? 'El punto está fuera de San Francisco' : `No se pudo cargar el pedido (${e instanceof ApiError ? e.code : 'error'})`);
+const errText = errorText;
 
 const empty = () => ({ id: crypto.randomUUID(), phone: '', address: '', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
 

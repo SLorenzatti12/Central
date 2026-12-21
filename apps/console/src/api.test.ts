@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, Offline, api, session } from './api';
+import { ApiError, Offline, api, errorText, session } from './api';
 
 const reply = (status: number, body: unknown) =>
   vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
@@ -42,5 +42,17 @@ describe('api', () => {
   it('4xx lanza ApiError con code del body', async () => {
     vi.stubGlobal('fetch', reply(422, { error: 'outside_city' }));
     await expect(api('POST', '/orders', {})).rejects.toMatchObject({ status: 422, code: 'outside_city' });
+  });
+});
+
+describe('errorText', () => {
+  it('traduce a español rioplatense', () => {
+    expect(errorText(new Offline())).toBe('Sin conexión');
+    expect(errorText(new ApiError(409, 'already_lifted'))).toBe('La sanción ya estaba levantada');
+    expect(errorText(new ApiError(400, 'reason_required'))).toBe('Indicá el motivo');
+    expect(errorText(new ApiError(404, 'not_found'))).toBe('No existe (puede que ya se haya resuelto)');
+    expect(errorText(new ApiError(409, 'otra'))).toBe('El pedido ya cambió de estado');
+    expect(errorText(new ApiError(422, 'outside_city'))).toBe('El punto está fuera de San Francisco');
+    expect(errorText(new ApiError(500, 'x'))).toBe('No se pudo completar la acción');
   });
 });
