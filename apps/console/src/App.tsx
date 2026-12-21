@@ -6,6 +6,8 @@ import { OrderForm } from './OrderForm';
 import { Messages } from './Messages';
 import { Orders } from './Orders';
 import { QueueConfirm } from './QueueConfirm';
+import { Sanctions } from './Sanctions';
+import { Shift } from './Shift';
 import { useLive } from './useLive';
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -61,6 +63,8 @@ function Console() {
           <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} />
           <Orders live={live} now={now} />
           <Messages live={live} />
+          <Sanctions live={live} />
+          <Shift />
         </aside>
       </main>
       <QueueConfirm live={live} dispatchLocal={dispatchLocal} />
