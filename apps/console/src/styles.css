@@ -1,3 +1,11 @@
 body { margin: 0; font-family: system-ui, sans-serif; }
 .login { max-width: 280px; margin: 20vh auto; display: grid; gap: 8px; }
 .error { color: #dc2626; }
+.console { height: 100vh; display: flex; flex-direction: column; }
+.console h1 { margin: 0; padding: 4px 12px; font-size: 1rem; }
+.console main { flex: 1; display: flex; min-height: 0; }
+.map { flex: 0 0 60%; }
+.panels { flex: 1; overflow-y: auto; padding: 8px; }
+.banner { padding: 6px 12px; color: #fff; font-weight: 600; }
+.banner.offline { background: #dc2626; }
+.banner.connecting { background: #6b7280; }

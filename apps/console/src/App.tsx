@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, Offline, login, session } from './api';
+import { MapView } from './MapView';
+import { useLive } from './useLive';
 
 function Login({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState('');
@@ -33,6 +35,22 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
+function Console() {
+  const { live, status } = useLive();
+  return (
+    <div className="console">
+      {status !== 'online' && (
+        <div className={`banner ${status}`} role="status">{status === 'offline' ? 'Sin conexión — reconectando…' : 'Conectando…'}</div>
+      )}
+      <h1>Central</h1>
+      <main>
+        <div className="map"><MapView live={live} /></div>
+        <aside className="panels" />
+      </main>
+    </div>
+  );
+}
+
 export function App() {
   const [logged, setLogged] = useState(session() !== null);
   useEffect(() => {
@@ -41,5 +59,5 @@ export function App() {
     return () => window.removeEventListener('central:logout', out);
   }, []);
   if (!logged) return <Login onDone={() => setLogged(true)} />;
-  return <h1>Central</h1>; // placeholder: la consola real llega en tareas siguientes
+  return <Console />;
 }

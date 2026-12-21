@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
+vi.mock('./MapView', () => ({ MapView: () => null }));
+vi.mock('./useLive', () => ({ useLive: () => ({ live: {}, status: 'online', dispatchLocal: () => {} }) }));
+
 const reply = (status: number, body: unknown) =>
   vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
 
