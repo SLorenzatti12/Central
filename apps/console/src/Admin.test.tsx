@@ -54,4 +54,20 @@ describe('Admin', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
     expect(mock).toHaveBeenCalledWith('PUT', '/admin/config', { centralZone: [0, 1, 2, 3].map((i) => ({ lat: i, lon: i })) });
   });
+
+  it('el filtro de lugares consulta /places?q=', async () => {
+    render(<Admin onPickRequest={() => {}} />);
+    await userEvent.type(screen.getByLabelText('Buscar lugar'), 'ter');
+    expect(mock).toHaveBeenCalledWith('GET', '/places?q=ter');
+  });
+
+  it('un valor no entero muestra Valor inválido y no envía', async () => {
+    render(<Admin onPickRequest={() => {}} />);
+    const f = await screen.findByLabelText('Segundos de oferta');
+    await userEvent.clear(f);
+    await userEvent.type(f, '4.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+    expect(await screen.findByText('Valor inválido')).toBeInTheDocument();
+    expect(mock).not.toHaveBeenCalledWith('PUT', '/admin/config', expect.anything());
+  });
 });

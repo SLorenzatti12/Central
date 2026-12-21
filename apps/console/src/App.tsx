@@ -66,7 +66,7 @@ function Console() {
         <aside className="panels">
           {session()?.role === 'admin' && (
             <nav>
-              <button type="button" aria-pressed={tab === 'ops'} onClick={() => setTab('ops')}>Operación</button>
+              <button type="button" aria-pressed={tab === 'ops'} onClick={() => { setTab('ops'); setAdminPick(null); }}>Operación</button>
               <button type="button" aria-pressed={tab === 'admin'} onClick={() => setTab('admin')}>Administración</button>
             </nav>
           )}

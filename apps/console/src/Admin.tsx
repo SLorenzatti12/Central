@@ -52,7 +52,7 @@ function Drivers({ vehicles }: { vehicles: Vehicle[] }) {
     <section>
       <h3>Choferes</h3>
       <ul>{list.map((x) => (
-        <li key={x.id}><button type="button" onClick={() => setD({ ...x, password: '' })}>{x.name}{x.active ? '' : ' (inactivo)'}</button></li>
+        <li key={x.id}><button type="button" onClick={() => { setD({ ...x, password: '' }); setMsg(''); }}>{x.name}{x.active ? '' : ' (inactivo)'}</button></li>
       ))}</ul>
       <form onSubmit={save}>
         <label>Usuario <input value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} /></label>
@@ -94,7 +94,7 @@ function Vehicles({ list, reload }: { list: Vehicle[]; reload: () => void }) {
     <section>
       <h3>Autos</h3>
       <ul>{list.map((x) => (
-        <li key={x.id}><button type="button" onClick={() => setV(x)}>{x.label} ({x.plate}){x.active ? '' : ' (inactivo)'}</button></li>
+        <li key={x.id}><button type="button" onClick={() => { setV(x); setMsg(''); }}>{x.label} ({x.plate}){x.active ? '' : ' (inactivo)'}</button></li>
       ))}</ul>
       <form onSubmit={save}>
         <label>Patente <input value={v.plate} onChange={(e) => setV({ ...v, plate: e.target.value })} /></label>
@@ -116,7 +116,8 @@ function Places({ onPickRequest }: { onPickRequest: PickRequest }) {
   const [list, setList] = useState<Place[]>([]);
   const [p, setP] = useState(blank);
   const [msg, setMsg] = useState('');
-  const load = () => api<Place[]>('GET', '/places').then(setList).catch((e) => setMsg(errorText(e)));
+  const [q, setQ] = useState('');
+  const load = (query = q) => api<Place[]>('GET', `/places?q=${encodeURIComponent(query)}`).then(setList).catch((e) => setMsg(errorText(e)));
   useEffect(() => { void load(); }, []);
 
   async function save(e: React.FormEvent) {
@@ -131,6 +132,7 @@ function Places({ onPickRequest }: { onPickRequest: PickRequest }) {
     } catch (err) { setMsg(adminError(err)); }
   }
   async function remove() {
+    if (!window.confirm(`¿Eliminar ${p.name}?`)) return;
     try {
       await api('DELETE', `/admin/places/${p.id}`);
       setP(blank);
@@ -141,7 +143,8 @@ function Places({ onPickRequest }: { onPickRequest: PickRequest }) {
   return (
     <section>
       <h3>Lugares</h3>
-      <ul>{list.map((x) => <li key={x.id}><button type="button" onClick={() => setP(x)}>{x.name}</button></li>)}</ul>
+      <label>Buscar lugar <input value={q} onChange={(e) => { setQ(e.target.value); void load(e.target.value); }} /></label>
+      <ul>{list.map((x) => <li key={x.id}><button type="button" onClick={() => { setP(x); setMsg(''); }}>{x.name}</button></li>)}</ul>
       <form onSubmit={save}>
         <label>Nombre del lugar <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
         <label>Dirección del lugar <input value={p.address} onChange={(e) => setP({ ...p, address: e.target.value })} /></label>
@@ -179,6 +182,7 @@ function Params({ onPickRequest }: { onPickRequest: PickRequest }) {
     if (!cfg) return;
     const body: Record<string, unknown> = {};
     for (const [k] of PARAMS) if (vals[k] !== String(cfg[k])) body[k] = Number(vals[k]);
+    if (Object.values(body).some((n) => !Number.isInteger(n))) return setMsg('Valor inválido');
     if (zone.length === 4) body.centralZone = zone;
     if (!Object.keys(body).length) return setMsg('Sin cambios');
     try {
