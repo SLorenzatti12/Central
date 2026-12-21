@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ApiError, Offline, login, session } from './api';
+import type { LatLon } from '@central/core';
 import { MapView } from './MapView';
+import { OrderForm } from './OrderForm';
 import { useLive } from './useLive';
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -37,6 +39,8 @@ function Login({ onDone }: { onDone: () => void }) {
 
 function Console() {
   const { live, status } = useLive();
+  const [picking, setPicking] = useState(false);
+  const [pick, setPick] = useState<LatLon | null>(null);
   return (
     <div className="console">
       {status !== 'online' && (
@@ -44,8 +48,10 @@ function Console() {
       )}
       <h1>Central</h1>
       <main>
-        <div className="map"><MapView live={live} /></div>
-        <aside className="panels" />
+        <div className="map"><MapView live={live} pick={pick} onPick={picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <aside className="panels">
+          <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} />
+        </aside>
       </main>
     </div>
   );

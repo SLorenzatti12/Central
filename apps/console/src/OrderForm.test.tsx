@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Offline } from './api';
+import { OrderForm } from './OrderForm';
+
+const apiMock = vi.hoisted(() => vi.fn());
+vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: apiMock }));
+
+const P = { lat: -31.43, lon: -62.08 };
+const props = { pick: null, onPickRequest: () => {}, onPickClear: () => {}, online: true };
+const posts = () => apiMock.mock.calls.filter((c) => c[0] === 'POST');
+
+beforeEach(() => {
+  apiMock.mockReset();
+  localStorage.clear();
+});
+
+describe('OrderForm', () => {
+  it('dirección no encontrada: con un punto marcado se carga igual', async () => {
+    apiMock.mockImplementation(async (m: string) => (m === 'GET' ? [] : {}));
+    render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Calle Inventada 1');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const body = posts()[0]![2];
+    expect(body.pickup).toEqual(P);
+    expect(body.address).toBe('Calle Inventada 1');
+    expect(body.channel).toBe('phone');
+  });
+
+  it('sin red guarda en outbox y reenvía con el mismo id al volver', async () => {
+    apiMock.mockRejectedValueOnce(new Offline()).mockResolvedValue({});
+    const { rerender } = render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Rivadavia 100');
+    await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+    expect(await screen.findByText('Sin conexión: se enviará al volver')).toBeInTheDocument();
+    const id = posts()[0]![2].id;
+    expect(JSON.parse(localStorage.getItem('central.outbox')!)).toHaveLength(1);
+    rerender(<OrderForm {...props} pick={P} online={false} />);
+    rerender(<OrderForm {...props} pick={P} online />);
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(posts()[1]![2].id).toBe(id);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('central.outbox')!)).toHaveLength(0));
+  });
+
+  it('teléfono sugiere direcciones anteriores', async () => {
+    apiMock.mockResolvedValue([{ address: 'Belgrano 5', pickup: P }]);
+    render(<OrderForm {...props} />);
+    await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+    await userEvent.tab();
+    await userEvent.click(await screen.findByRole('button', { name: 'Belgrano 5' }));
+    expect(screen.getByLabelText('Dirección')).toHaveValue('Belgrano 5');
+    expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeEnabled();
+  });
+
+  it('botón deshabilitado sin punto', async () => {
+    render(<OrderForm {...props} />);
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Algo 1');
+    expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeDisabled();
+  });
+});
