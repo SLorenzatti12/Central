@@ -29,19 +29,30 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
   const point = pick ?? d.chosen;
 
   useEffect(() => {
-    if (!online || flushing.current) return;
-    flushing.current = true;
-    (async () => {
-      for (const b of readOutbox()) {
-        try {
-          await api('POST', '/orders', b);
-        } catch (e) {
-          if (e instanceof Offline) return;
-          setMsg(errText(e)); // shortcut: un rechazo del servidor se descarta, sin reintento
+    if (!online) return;
+    const flush = async () => {
+      if (flushing.current) return;
+      flushing.current = true;
+      try {
+        for (const b of readOutbox()) {
+          try {
+            await api('POST', '/orders', b);
+            setMsg('Pedido cargado');
+          } catch (e) {
+            // sólo un rechazo definitivo descarta; Offline, 401, 5xx, 408 y 429 conservan el pedido
+            const s = e instanceof ApiError ? e.status : 0;
+            if (!(s >= 400 && s < 500 && ![401, 408, 429].includes(s))) return;
+            setMsg(errText(e));
+          }
+          writeOutbox(readOutbox().filter((x) => x.id !== b.id));
         }
-        writeOutbox(readOutbox().filter((x) => x.id !== b.id));
+      } finally {
+        flushing.current = false;
       }
-    })().finally(() => { flushing.current = false; });
+    };
+    void flush();
+    const t = setInterval(() => void flush(), 5000); // el WS puede decir online con la red caída
+    return () => clearInterval(t);
   }, [online]);
 
   async function search() {
@@ -85,16 +96,16 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
       {previous.length > 0 && (
         <div>
           <p>Direcciones anteriores</p>
-          {previous.map((p) => (
-            <button type="button" key={p.address} onClick={() => { set({ address: p.address, chosen: p.pickup }); onPickClear(); setPrevious([]); }}>{p.address}</button>
+          {previous.map((p, i) => (
+            <button type="button" key={i} onClick={() => { set({ address: p.address, chosen: p.pickup }); onPickClear(); setPrevious([]); }}>{p.address}</button>
           ))}
         </div>
       )}
       <label>Dirección <input value={d.address} onChange={(e) => set({ address: e.target.value, chosen: null })} /></label>
       <button type="button" onClick={search}>Buscar</button>
       <button type="button" onClick={onPickRequest}>Marcar en el mapa</button>
-      {results.map((r) => (
-        <button type="button" key={r.label} onClick={() => { set({ address: r.label, chosen: r.pickup }); onPickClear(); setResults([]); }}>{r.label}</button>
+      {results.map((r, i) => (
+        <button type="button" key={i} onClick={() => { set({ address: r.label, chosen: r.pickup }); onPickClear(); setResults([]); }}>{r.label}</button>
       ))}
       {point && <p>Punto marcado</p>}
       <label>Observación <input value={d.observation} onChange={(e) => set({ observation: e.target.value })} /></label>

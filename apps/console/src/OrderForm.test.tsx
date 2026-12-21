@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Offline } from './api';
+import { ApiError, Offline } from './api';
 import { OrderForm } from './OrderForm';
 
 const apiMock = vi.hoisted(() => vi.fn());
@@ -59,5 +59,35 @@ describe('OrderForm', () => {
     render(<OrderForm {...props} />);
     await userEvent.type(screen.getByLabelText('Dirección'), 'Algo 1');
     expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeDisabled();
+  });
+
+  it('flush con 502 conserva el pedido y lo reenvía después', async () => {
+    apiMock.mockRejectedValueOnce(new Offline()).mockRejectedValueOnce(new ApiError(502, 'http_502')).mockResolvedValue({});
+    const { rerender } = render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Rivadavia 100');
+    await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+    await screen.findByText('Sin conexión: se enviará al volver');
+    rerender(<OrderForm {...props} pick={P} online={false} />);
+    rerender(<OrderForm {...props} pick={P} online />);
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(JSON.parse(localStorage.getItem('central.outbox')!)).toHaveLength(1);
+    rerender(<OrderForm {...props} pick={P} online={false} />);
+    rerender(<OrderForm {...props} pick={P} online />);
+    await waitFor(() => expect(posts()).toHaveLength(3));
+    expect(posts()[2]![2].id).toBe(posts()[0]![2].id);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('central.outbox')!)).toHaveLength(0));
+    expect(await screen.findByText('Pedido cargado')).toBeInTheDocument();
+  });
+
+  it('flush con outside_city descarta y avisa', async () => {
+    apiMock.mockRejectedValueOnce(new Offline()).mockRejectedValueOnce(new ApiError(400, 'outside_city'));
+    const { rerender } = render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Lejos 1');
+    await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+    await screen.findByText('Sin conexión: se enviará al volver');
+    rerender(<OrderForm {...props} pick={P} online={false} />);
+    rerender(<OrderForm {...props} pick={P} online />);
+    expect(await screen.findByText('El punto está fuera de San Francisco')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('central.outbox')!)).toHaveLength(0);
   });
 });
