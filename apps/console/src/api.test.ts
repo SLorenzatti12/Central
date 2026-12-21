@@ -55,4 +55,8 @@ describe('errorText', () => {
     expect(errorText(new ApiError(422, 'outside_city'))).toBe('El punto está fuera de San Francisco');
     expect(errorText(new ApiError(500, 'x'))).toBe('No se pudo completar la acción');
   });
+
+  it('movil_unavailable tiene texto propio', () => {
+    expect(errorText(new ApiError(409, 'movil_unavailable'))).toBe('El móvil ya no está libre');
+  });
 });

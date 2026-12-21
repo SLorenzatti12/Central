@@ -87,7 +87,20 @@ describe('OrderForm', () => {
     await screen.findByText('Sin conexión: se enviará al volver');
     rerender(<OrderForm {...props} pick={P} online={false} />);
     rerender(<OrderForm {...props} pick={P} online />);
-    expect(await screen.findByText('El punto está fuera de San Francisco')).toBeInTheDocument();
+    expect(await screen.findByText('No se pudo cargar el pedido "Lejos 1": El punto está fuera de San Francisco')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('central.outbox')!)).toHaveLength(0);
+  });
+
+  it('doble clic en Cargar pedido manda un solo POST', async () => {
+    let done!: () => void;
+    apiMock.mockImplementation((m: string) => (m === 'POST' ? new Promise((r) => { done = () => r({}); }) : Promise.resolve([])));
+    render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Mitre 1');
+    const b = screen.getByRole('button', { name: 'Cargar pedido' });
+    await userEvent.dblClick(b);
+    expect(b).toBeDisabled();
+    expect(posts()).toHaveLength(1);
+    done();
+    expect(await screen.findByText('Pedido cargado')).toBeInTheDocument();
   });
 });

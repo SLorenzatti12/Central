@@ -46,7 +46,7 @@ export function MapView({ live, onPick, pick }: { live: Live; onPick?: (p: LatLo
         </CircleMarker>
       ))}
       {onPick && <Picker onPick={onPick} />}
-      {onPick && pick && <CircleMarker center={ll(pick)} radius={8} pathOptions={{ fillColor: '#dc2626', fillOpacity: 1, color: '#fff', weight: 2 }} />}
+      {pick && <CircleMarker center={ll(pick)} radius={8} pathOptions={{ fillColor: '#dc2626', fillOpacity: 1, color: '#fff', weight: 2 }} />}
     </MapContainer>
   );
 }

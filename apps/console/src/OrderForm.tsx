@@ -19,7 +19,7 @@ const errText = errorText;
 
 const empty = () => ({ id: crypto.randomUUID(), phone: '', address: '', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
 
-export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: LatLon | null; onPickRequest: () => void; onPickClear: () => void; online: boolean }) {
+export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }: { pick: LatLon | null; onPickRequest: () => void; onPickClear: () => void; online: boolean; onPoint?: (p: LatLon | null) => void }) {
   const [d, setD] = useState(empty);
   const [results, setResults] = useState<Geo[]>([]);
   const [previous, setPrevious] = useState<{ address: string; pickup: LatLon }[]>([]);
@@ -27,6 +27,8 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
   const flushing = useRef(false);
   const set = (p: Partial<ReturnType<typeof empty>>) => setD((x) => ({ ...x, ...p }));
   const point = pick ?? d.chosen;
+  const [sending, setSending] = useState(false);
+  useEffect(() => onPoint?.(point), [point, onPoint]);
 
   useEffect(() => {
     if (!online) return;
@@ -42,7 +44,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
             // sólo un rechazo definitivo descarta; Offline, 401, 5xx, 408 y 429 conservan el pedido
             const s = e instanceof ApiError ? e.status : 0;
             if (!(s >= 400 && s < 500 && ![401, 408, 429].includes(s))) return;
-            setMsg(errText(e));
+            setMsg(`No se pudo cargar el pedido "${b.address}": ${errText(e)}`);
           }
           writeOutbox(readOutbox().filter((x) => x.id !== b.id));
         }
@@ -66,7 +68,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!point) return;
+    if (!point || sending) return;
     const body: Body = {
       id: d.id, address: d.address, pickup: point, filters: d.filters, payment: d.payment, prepaid: d.prepaid, channel: d.channel,
       ...(d.observation && { observation: d.observation }),
@@ -74,6 +76,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
       ...(d.scheduledAt && { scheduledAt: new Date(d.scheduledAt).toISOString() }), // datetime-local es hora local
     };
     setMsg('');
+    setSending(true);
     try {
       if (!online) throw new Offline();
       await api('POST', '/orders', body);
@@ -82,6 +85,8 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
       if (!(err instanceof Offline)) return setMsg(errText(err));
       writeOutbox([...readOutbox(), body]);
       setMsg('Sin conexión: se enviará al volver');
+    } finally {
+      setSending(false);
     }
     setD(empty());
     setResults([]);
@@ -119,7 +124,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online }: { pick: 
       <label><input type="checkbox" checked={d.prepaid} onChange={(e) => set({ prepaid: e.target.checked })} /> Cobrado por adelantado</label>
       <label>Canal <select value={d.channel} onChange={(e) => set({ channel: e.target.value })}>{CHANNELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label>Programar <input type="datetime-local" value={d.scheduledAt} onChange={(e) => set({ scheduledAt: e.target.value })} /></label>
-      <button type="submit" disabled={!d.address || !point}>Cargar pedido</button>
+      <button type="submit" disabled={!d.address || !point || sending}>Cargar pedido</button>
       {msg && <p role="status">{msg}</p>}
     </form>
   );

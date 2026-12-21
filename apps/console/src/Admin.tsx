@@ -181,7 +181,7 @@ function Params({ onPickRequest }: { onPickRequest: PickRequest }) {
     e.preventDefault();
     if (!cfg) return;
     const body: Record<string, unknown> = {};
-    for (const [k] of PARAMS) if (vals[k] !== String(cfg[k])) body[k] = Number(vals[k]);
+    for (const [k] of PARAMS) if (vals[k] !== String(cfg[k])) body[k] = vals[k].trim() === '' ? NaN : Number(vals[k]);
     if (Object.values(body).some((n) => !Number.isInteger(n))) return setMsg('Valor inválido');
     if (zone.length === 4) body.centralZone = zone;
     if (!Object.keys(body).length) return setMsg('Sin cambios');

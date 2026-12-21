@@ -70,13 +70,30 @@ describe('Messages', () => {
     window.removeEventListener('central:logout', out);
   });
 
-  it('si el móvil elegido se desconecta, se envía a Todos', async () => {
+  it('si el móvil elegido se desconecta, no se manda a Todos: queda elegido y no se puede enviar', async () => {
     const { rerender } = render(<Messages live={liveOf()} />);
     await userEvent.selectOptions(screen.getByLabelText('Destinatario'), 'd1');
     rerender(<Messages live={liveOf({ moviles: { d1: movil('d1', '12', false) } as never })} />);
-    expect(screen.getByLabelText('Destinatario')).toHaveValue('all');
-    await userEvent.type(screen.getByLabelText('Mensaje'), 'hola');
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
-    await waitFor(() => expect(apiMock).toHaveBeenCalledWith('POST', '/messages', { to: 'all', text: 'hola' }));
+    expect(screen.getByLabelText('Destinatario')).toHaveValue('d1');
+    expect(screen.getByText('El móvil se desconectó')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Destinatario'), 'all');
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+  });
+
+  it('al volver online recupera los mensajes perdidos', async () => {
+    const { rerender } = render(<Messages live={liveOf()} online={false} />);
+    expect(apiMock).not.toHaveBeenCalled();
+    rerender(<Messages live={liveOf()} online />);
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(1));
+    rerender(<Messages live={liveOf()} online={false} />);
+    rerender(<Messages live={liveOf()} online />);
+    await waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('un mensaje de un móvil desconocido se rotula Móvil, no Central', async () => {
+    apiMock.mockResolvedValue([msg('1', { from: 'zz', to: 'operators' })]);
+    render(<Messages live={liveOf()} />);
+    expect(await screen.findByText('Móvil', { selector: 'strong' })).toBeInTheDocument();
   });
 });

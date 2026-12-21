@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, errorText } from './api';
+import { ApiError, api, errorText } from './api';
 import { clearQueueConfirm, type Live } from './live';
 
 export function QueueConfirm({ live, dispatchLocal }: { live: Live; dispatchLocal: (fn: (s: Live) => Live) => void }) {
   const q = live.queueConfirm;
-  const stale = q !== null && !(q.orderId in live.orders); // el snapshot de una reconexión pudo cerrar el pedido
+  const stale = q !== null && live.orders[q.orderId]?.status !== 'pending'; // ya no está pendiente (snapshot, despacho manual, cancelación…)
   const [error, setError] = useState('');
   useEffect(() => {
     if (stale) dispatchLocal(clearQueueConfirm);
@@ -12,10 +12,12 @@ export function QueueConfirm({ live, dispatchLocal }: { live: Live; dispatchLoca
   if (!q || stale) return null;
 
   async function answer(present: boolean) {
+    setError('');
     try {
       await api('POST', `/orders/${q!.orderId}/queue-confirm`, { driverId: q!.driverId, present });
       dispatchLocal(clearQueueConfirm);
     } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return dispatchLocal(clearQueueConfirm); // el pedido ya no espera confirmación
       setError(errorText(e));
     }
   }

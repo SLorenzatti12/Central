@@ -78,6 +78,7 @@ const ERRORS: Record<string, string> = {
   reason_required: 'Indicá el motivo',
   not_found: 'No existe (puede que ya se haya resuelto)',
   not_pending: 'El pedido ya cambió de estado',
+  movil_unavailable: 'El móvil ya no está libre',
   outside_city: 'El punto está fuera de San Francisco',
 };
 export function errorText(e: unknown): string {

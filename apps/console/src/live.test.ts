@@ -44,4 +44,8 @@ describe('apply', () => {
     expect(s.messages).toHaveLength(200);
     expect(s.messages[0].id).toBe('5');
   });
+
+  it('un mensaje desconocido deja el estado igual', () => {
+    expect(apply(EMPTY, { t: 'futuro' } as never)).toBe(EMPTY);
+  });
 });

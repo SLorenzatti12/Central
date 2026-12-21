@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from './api';
 import type { Live } from './live';
+import { hhmmss, whenLabel } from './time';
 
 type O = Live['orders'][string];
 type Candidates = { candidates: { driverId: string; label: string; etaSec: number | null }[]; degraded: boolean };
@@ -9,8 +10,6 @@ type Ev = { at: string; event: { type: string }; actor: string };
 const STATUS: Record<string, string> = { scheduled: 'Programado', pending: 'Pendiente', offered: 'Ofrecido', manual: 'Manual', assigned: 'Asignado', en_route: 'En camino', on_board: 'Con pasajero' };
 const EVENT: Record<string, string> = { created: 'Creado', dispatch: 'Despachado', offer: 'Ofrecido', accept: 'Aceptado', reject: 'Rechazado', to_manual: 'A manual', start_route: 'En camino', pickup: 'Con pasajero', finish: 'Finalizado', cancel: 'Cancelado' };
 const p2 = (n: number) => String(n).padStart(2, '0');
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
-const hhmmss = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour12: false });
 
 export function waitLabel(createdAt: string, now: Date): string {
   const s = Math.max(0, Math.floor((now.getTime() - new Date(createdAt).getTime()) / 1000));
@@ -39,6 +38,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
   const [events, setEvents] = useState<Ev[]>([]);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const actor = (a: string) => (a === 'system' ? 'Sistema' : live.moviles[a]?.label ?? 'Central');
 
   async function run(fn: () => Promise<unknown>) {
     setError('');
@@ -64,16 +64,17 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
       <strong>{o.address}</strong>{' '}
       {manual
         ? <span>{waitLabel(o.createdAt, now)}</span>
-        : <span>{STATUS[o.status]}{o.driverId ? ` · ${live.moviles[o.driverId]?.label ?? o.driverId}` : ''}{o.scheduledAt ? ` · ${hhmm(o.scheduledAt)}` : ''}</span>}
+        : <span>{STATUS[o.status]}{o.driverId ? ` · ${live.moviles[o.driverId]?.label ?? o.driverId}` : ''}{o.scheduledAt ? ` · ${whenLabel(o.scheduledAt, now)}` : ''}</span>}
       {manual && <button onClick={() => open('assign')}>Asignar</button>}
       <button onClick={() => open('cancel')}>Cancelar</button>
       <button onClick={() => open('history')}>Historial</button>
       {panel === 'assign' && cands && (
         <div>
           {cands.degraded && <p>ETA aproximada</p>}
+          {cands.candidates.length === 0 && <p>Sin candidatos</p>}
           {cands.candidates.map((c) => (
             <button key={c.driverId} onClick={() => void run(async () => { await api('POST', `/orders/${o.id}/assign`, { driverId: c.driverId }); setPanel(null); })}>
-              {c.label} · {c.etaSec === null ? 'sin ETA' : `${Math.round(c.etaSec / 60)} min`}
+              {c.label} · {c.etaSec === null ? 'sin ETA' : c.etaSec < 60 ? '<1 min' : `${Math.round(c.etaSec / 60)} min`}
             </button>
           ))}
         </div>
@@ -84,7 +85,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
           <button onClick={cancel}>Confirmar cancelación</button>
         </div>
       )}
-      {panel === 'history' && <ul>{events.map((e, i) => <li key={i}>{hhmmss(e.at)} {EVENT[e.event.type] ?? e.event.type} ({e.actor})</li>)}</ul>}
+      {panel === 'history' && <ul>{events.map((e, i) => <li key={i}>{hhmmss(e.at)} {EVENT[e.event.type] ?? e.event.type} ({actor(e.actor)})</li>)}</ul>}
       {error && <p className="error" role="alert">{error}</p>}
     </li>
   );

@@ -68,6 +68,14 @@ describe('Admin', () => {
     await userEvent.type(f, '4.5');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
     expect(await screen.findByText('Valor inválido')).toBeInTheDocument();
+    expect(mock.mock.calls.filter((c) => c[0] !== 'GET')).toHaveLength(0);
+  });
+
+  it('un campo numérico vacío es inválido, no 0', async () => {
+    render(<Admin onPickRequest={() => {}} />);
+    await userEvent.clear(await screen.findByLabelText('Segundos de oferta'));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+    expect(await screen.findByText('Valor inválido')).toBeInTheDocument();
     expect(mock).not.toHaveBeenCalledWith('PUT', '/admin/config', expect.anything());
   });
 });

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { api, errorText } from './api';
 import type { Live } from './live';
+import { hhmm } from './time';
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 export function Sanctions({ live, now }: { live: Live; now: Date }) {
   const [driverId, setDriverId] = useState('');

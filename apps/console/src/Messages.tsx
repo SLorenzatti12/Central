@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { MessageView } from '@central/core';
 import { api, logout, session } from './api';
 import type { Live } from './live';
+import { hhmm } from './time';
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 function Audio({ url }: { url: string }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -25,7 +25,7 @@ function Audio({ url }: { url: string }) {
   return <button type="button" onClick={() => void load()}>{failed ? 'Reintentar' : '▶ Escuchar'}</button>;
 }
 
-export function Messages({ live }: { live: Live }) {
+export function Messages({ live, online = true }: { live: Live; online?: boolean }) {
   const [history, setHistory] = useState<MessageView[]>([]);
   const [to, setTo] = useState('all');
   const [text, setText] = useState('');
@@ -36,20 +36,21 @@ export function Messages({ live }: { live: Live }) {
   const rec = useRef<MediaRecorder | null>(null);
 
   useEffect(() => {
+    if (!online) return;
     const since = new Date(Date.now() - 12 * 3600_000).toISOString();
-    api<MessageView[]>('GET', `/messages?since=${encodeURIComponent(since)}`).then(setHistory, () => {});
-  }, []);
+    api<MessageView[]>('GET', `/messages?since=${encodeURIComponent(since)}`).then(setHistory, () => {}); // al volver de un corte recupera lo perdido
+  }, [online]);
 
   const all = [...new Map([...history, ...live.messages].map((m) => [m.id, m])).values()].sort((a, b) => a.at.localeCompare(b.at));
-  const target = to === 'all' || live.moviles[to]?.connected ? to : 'all'; // el elegido se desconectó: no mandar a ciegas
-  const who = (from: string) => live.moviles[from]?.label ?? 'Central';
+  const gone = to !== 'all' && !live.moviles[to]?.connected; // un privado nunca pasa a ser para todos
+  const who = (m: MessageView) => live.moviles[m.from]?.label ?? (m.to === 'operators' ? 'Móvil' : 'Central');
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim() || sending) return;
+    if (!text.trim() || sending || gone) return;
     setSending(true);
     try {
-      await api('POST', '/messages', { to: target, text: text.trim() });
+      await api('POST', '/messages', { to, text: text.trim() });
       setText('');
       setError('');
     } catch {
@@ -72,7 +73,7 @@ export function Messages({ live }: { live: Live }) {
         rec.current = null;
         setRecording(false);
         const blob = new Blob(chunks, { type: 'audio/webm' });
-        api('POST', `/messages/audio?to=${encodeURIComponent(target)}`, undefined, { rawBody: blob, contentType: 'audio/webm' }).then(() => setError(''), () => setError('No se pudo enviar el audio'));
+        api('POST', `/messages/audio?to=${encodeURIComponent(to)}`, undefined, { rawBody: blob, contentType: 'audio/webm' }).then(() => setError(''), () => setError('No se pudo enviar el audio'));
       };
       rec.current = r;
       r.start();
@@ -89,22 +90,24 @@ export function Messages({ live }: { live: Live }) {
       <ul>
         {all.map((m) => (
           <li key={m.id}>
-            <strong>{who(m.from)}</strong> <small>{hhmm(m.at)}</small> {m.text}
+            <strong>{who(m)}</strong> <small>{hhmm(m.at)}</small> {m.text}
             {m.audioUrl && <Audio url={m.audioUrl} />}
           </li>
         ))}
       </ul>
       <form onSubmit={(e) => void send(e)}>
-        <select aria-label="Destinatario" value={target} onChange={(e) => setTo(e.target.value)}>
+        <select aria-label="Destinatario" value={to} onChange={(e) => setTo(e.target.value)}>
           <option value="all">Todos</option>
           {Object.values(live.moviles).filter((m) => m.connected).map((m) => <option key={m.driverId} value={m.driverId}>{m.label}</option>)}
+          {gone && <option value={to}>{live.moviles[to]?.label ?? 'Móvil'}</option>}
         </select>
         <input aria-label="Mensaje" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" disabled={sending}>Enviar</button>
-        <button type="button" disabled={micOff} title={micOff ? 'Micrófono no disponible' : undefined} onClick={() => void toggleRec()}>
+        <button type="submit" disabled={sending || gone}>Enviar</button>
+        <button type="button" disabled={micOff || gone} title={micOff ? 'Micrófono no disponible' : undefined} onClick={() => void toggleRec()}>
           {recording ? 'Detener y enviar' : 'Grabar'}
         </button>
       </form>
+      {gone && <p role="status">El móvil se desconectó</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

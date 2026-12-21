@@ -165,4 +165,13 @@ describe('orders api', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledTimes(1);
   });
+
+  it('POST /orders concurrentes con el mismo id: una fila y ambas 2xx', async () => {
+    vi.spyOn(app.dispatcher, 'dispatch').mockResolvedValue();
+    const id = '22222222-2222-4222-8222-222222222222';
+    const rs = await Promise.all([call('POST', '/orders', { ...base, id }), call('POST', '/orders', { ...base, id })]);
+    expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 201]);
+    const [{ n }] = await sql`select count(*)::int as n from orders where id = ${id}`;
+    expect(n).toBe(1);
+  });
 });

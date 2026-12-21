@@ -43,6 +43,8 @@ export function apply(s: Live, m: Wire<ToOperator>): Live {
       return { ...s, queueConfirm: { orderId: m.orderId, driverId: m.driverId } };
     case 'warning':
       return { ...s, warnings: [...s.warnings, m.text].slice(-5) };
+    default:
+      return s;
   }
 }
 

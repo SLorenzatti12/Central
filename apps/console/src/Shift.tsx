@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from './api';
+import { dateTime, hhmm } from './time';
 
 type Summary = { finishedAuto: number; finishedManual: number; cancelled: number; stillManual: number; scheduledPending: { id: string; scheduledAt: string; address: string }[] };
 type Closure = { closedAt: string; summary: Summary; lostItems: string; complaints: string; notes: string };
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 function SummaryView({ s }: { s: Summary }) {
   return (
@@ -56,7 +56,7 @@ export function Shift() {
       {last && (
         <div className="modal" role="dialog" aria-modal="true" aria-label="Último cierre de turno">
           <h2>Último cierre de turno</h2>
-          <p>{new Date(last.closedAt).toLocaleString('es-AR')}</p>
+          <p>{dateTime(last.closedAt)}</p>
           <SummaryView s={last.summary} />
           <p>Objetos perdidos: {last.lostItems}</p>
           <p>Reclamos: {last.complaints}</p>

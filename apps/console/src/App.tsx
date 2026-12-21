@@ -52,8 +52,10 @@ function Console() {
   }, []);
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<LatLon | null>(null);
+  const [point, setPoint] = useState<LatLon | null>(null); // punto elegido en el formulario (mapa, búsqueda o dirección anterior)
   const [tab, setTab] = useState<'ops' | 'admin'>('ops');
   const [adminPick, setAdminPick] = useState<((p: LatLon) => boolean) | null>(null);
+  const go = (t: 'ops' | 'admin') => { setTab(t); setPick(null); setPicking(false); setAdminPick(null); };
   const requestAdminPick: PickRequest = (h) => setAdminPick(() => h);
   return (
     <div className="console">
@@ -62,21 +64,23 @@ function Console() {
       )}
       <h1>Central</h1>
       <main>
-        <div className="map"><MapView live={live} pick={pick} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <div className="map"><MapView live={live} pick={tab === 'ops' ? point : null} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
         <aside className="panels">
           {session()?.role === 'admin' && (
             <nav>
-              <button type="button" aria-pressed={tab === 'ops'} onClick={() => { setTab('ops'); setAdminPick(null); }}>Operación</button>
-              <button type="button" aria-pressed={tab === 'admin'} onClick={() => setTab('admin')}>Administración</button>
+              <button type="button" aria-pressed={tab === 'ops'} onClick={() => go('ops')}>Operación</button>
+              <button type="button" aria-pressed={tab === 'admin'} onClick={() => go('admin')}>Administración</button>
             </nav>
           )}
-          {tab === 'admin' ? <Admin onPickRequest={requestAdminPick} /> : <>
-          <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} />
-          <Orders live={live} now={now} />
-          <Messages live={live} />
-          <Sanctions live={live} now={now} />
-          <Shift />
-          </>}
+          {tab === 'admin' && <Admin onPickRequest={requestAdminPick} />}
+          {/* siempre montado: la alarma, el outbox y los mensajes siguen mientras se administra */}
+          <div hidden={tab !== 'ops'}>
+            <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} onPoint={setPoint} />
+            <Orders live={live} now={now} />
+            <Messages live={live} online={status === 'online'} />
+            <Sanctions live={live} now={now} />
+            <Shift />
+          </div>
         </aside>
       </main>
       <QueueConfirm live={live} dispatchLocal={dispatchLocal} />

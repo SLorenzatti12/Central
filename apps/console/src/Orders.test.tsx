@@ -79,4 +79,35 @@ describe('Orders', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar cancelación' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('El pedido ya cambió de estado');
   });
+
+  it('historial: Sistema, el móvil por su nombre y Central, nunca un UUID', async () => {
+    vi.stubGlobal('fetch', reply([
+      { at: '2026-12-21T12:00:00.000Z', event: { type: 'created' }, actor: 'system' },
+      { at: '2026-12-21T12:01:00.000Z', event: { type: 'accept' }, actor: 'd1' },
+      { at: '2026-12-21T12:02:00.000Z', event: { type: 'cancel' }, actor: 'b1c2-uuid' },
+    ]));
+    render(<Orders live={liveOf([order('o1', 'assigned', '2026-12-21T11:59:00.000Z')], { d1: { driverId: 'd1', label: 'Móvil 7' } })} now={NOW} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Historial' }));
+    expect(await screen.findByText(/Creado \(Sistema\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Aceptado \(Móvil 7\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Cancelado \(Central\)/)).toBeInTheDocument();
+  });
+
+  it('asignar: sin candidatos avisa y una ETA menor a un minuto no dice 0 min', async () => {
+    vi.stubGlobal('fetch', reply({ candidates: [], degraded: false }));
+    const { unmount } = render(<Orders live={liveOf([order('o1', 'manual', '2026-12-21T11:59:00.000Z')])} now={NOW} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Asignar' }));
+    expect(await screen.findByText('Sin candidatos')).toBeInTheDocument();
+    unmount();
+    vi.stubGlobal('fetch', reply({ candidates: [{ driverId: 'a', label: 'Móvil A', etaSec: 20 }], degraded: false }));
+    render(<Orders live={liveOf([order('o1', 'manual', '2026-12-21T11:59:00.000Z')])} now={NOW} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Asignar' }));
+    expect(await screen.findByRole('button', { name: 'Móvil A · <1 min' })).toBeInTheDocument();
+  });
+
+  it('un programado de otro día muestra fecha y hora', () => {
+    const at = new Date(2026, 11, 22, 10, 0).toISOString();
+    render(<Orders live={liveOf([order('o1', 'scheduled', '2026-12-21T11:59:00.000Z', { scheduledAt: at })])} now={new Date(2026, 11, 21, 9, 0)} />);
+    expect(screen.getByText(/22\/12 10:00/)).toBeInTheDocument();
+  });
 });
