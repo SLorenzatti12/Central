@@ -9,3 +9,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .banner { padding: 6px 12px; color: #fff; font-weight: 600; }
 .banner.offline { background: #dc2626; }
 .banner.connecting { background: #6b7280; }
+.order.manual { background: #16a34a; color: #fff; }
+@keyframes parpadeo { 50% { opacity: 0.3; } }
+h2.alarma { color: #dc2626; animation: parpadeo 1s infinite; }
+.modal { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); background: #fff; border: 2px solid #111; padding: 16px; z-index: 2000; }

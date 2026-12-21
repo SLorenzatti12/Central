@@ -3,6 +3,8 @@ import { ApiError, Offline, login, session } from './api';
 import type { LatLon } from '@central/core';
 import { MapView } from './MapView';
 import { OrderForm } from './OrderForm';
+import { Orders } from './Orders';
+import { QueueConfirm } from './QueueConfirm';
 import { useLive } from './useLive';
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -38,7 +40,12 @@ function Login({ onDone }: { onDone: () => void }) {
 }
 
 function Console() {
-  const { live, status } = useLive();
+  const { live, status, dispatchLocal } = useLive();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<LatLon | null>(null);
   return (
@@ -51,8 +58,10 @@ function Console() {
         <div className="map"><MapView live={live} pick={pick} onPick={picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
         <aside className="panels">
           <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} />
+          <Orders live={live} now={now} />
         </aside>
       </main>
+      <QueueConfirm live={live} dispatchLocal={dispatchLocal} />
     </div>
   );
 }
