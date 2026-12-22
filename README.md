@@ -3,7 +3,7 @@ Sistema de asignación de viajes
 
 Sistema de despacho para una remisería de San Francisco (Córdoba, Argentina): recibe pedidos, ofrece el viaje al móvil con menor tiempo de llegada por calles (OSRM), maneja la fila de la central, despacho manual, sanciones, programados, mensajería y cierre de turno.
 
-**Estado: la Fase 1 es sólo simulación.** Hoy existen el servidor de despacho, un simulador headless (choferes y pedidos virtuales) y la consola del operador; la app de choferes es el plan siguiente.
+**Estado: la Fase 1 es sólo simulación.** Hoy existen el servidor de despacho, un simulador headless (choferes y pedidos virtuales) y la consola del operador; la app de choferes (Plan 3) ya existe.
 
 - Diseño: [docs/superpowers/specs/2026-12-20-remiseria-fase1-design.md](docs/superpowers/specs/2026-12-20-remiseria-fase1-design.md)
 - Plan 1 (núcleo: servidor + simulador): [docs/superpowers/plans/2026-12-20-fase1-plan1-nucleo-servidor.md](docs/superpowers/plans/2026-12-20-fase1-plan1-nucleo-servidor.md)

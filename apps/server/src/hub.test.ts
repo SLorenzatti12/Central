@@ -105,7 +105,9 @@ describe('hub', () => {
     d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.25 }));
     d.ws.send(JSON.stringify({ t: 'fix', lat: -31.4271, lon: -62.0834 }));
     d.ws.send(JSON.stringify({ t: 'fix', lat: 200, lon: 0 })); await tick();
-    const rows = await sql`select driver_id, vehicle_id, lat, lon from fixes order by id`;
+    // el insert ya no se espera en el hub: se aguarda a que lleguen las dos filas válidas
+    await vi.waitFor(async () => expect(await sql`select 1 from fixes`).toHaveLength(2));
+    const rows = await sql`select driver_id, vehicle_id, lat, lon from fixes order by lat desc`;
     expect(rows.map(r => ({ ...r }))).toEqual([
       { driver_id: 'd1', vehicle_id: 'v1', lat: 0.5, lon: 0.25 },
       { driver_id: 'd1', vehicle_id: 'v1', lat: -31.4271, lon: -62.0834 },

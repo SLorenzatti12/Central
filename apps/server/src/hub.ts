@@ -84,7 +84,7 @@ export class Hub {
     if (m.t === 'fix') {
       this.pushMovil(driverId, this.fleet.fix(driverId, { lat: m.lat, lon: m.lon }, now));
       // Respaldo de recorridos: un fallo de DB no debe cortar el flujo del chofer.
-      await insertFix(this.app.deps.sql, { driverId, vehicleId, at: now, lat: m.lat, lon: m.lon })
+      void insertFix(this.app.deps.sql, { driverId, vehicleId, at: now, lat: m.lat, lon: m.lon })
         .catch(e => this.app.log.error(e, 'no se pudo guardar el fix'));
     }
     else if (m.t === 'state') this.pushMovil(driverId, this.fleet.setState(driverId, m.state, now));

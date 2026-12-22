@@ -89,6 +89,12 @@ describe('reduce', () => {
     expect(reduce({ ...INITIAL, note: 'x' }, { t: 'clearNote' }).note).toBeNull();
   });
 
+  it('conn online descarta la oferta (pudo cerrarse sin conexión); offline la conserva', () => {
+    const s = srv(INITIAL, offer);
+    expect(reduce(s, { t: 'conn', conn: 'online' }).offer).toBeNull();
+    expect(reduce(s, { t: 'conn', conn: 'offline' }).offer).toEqual(offer);
+  });
+
   it('conn y me liberan pending (la respuesta pudo perderse)', () => {
     const p = { ...INITIAL, pending: true };
     expect(reduce(p, { t: 'conn', conn: 'offline' }).pending).toBe(false);

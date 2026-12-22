@@ -13,7 +13,7 @@ const HTML = `<!doctype html><html><head><meta name="viewport" content="width=de
 <style>html,body,#m{margin:0;height:100%}</style></head><body><div id="m"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-var map=L.map('m',{zoomControl:false}).setView([-31.43,-62.08],14);
+var map=L.map('m',{zoomControl:false}).setView([-31.43,-62.08],14);map.attributionControl.setPrefix(false);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
 var meM=null,pkM=null;
 function dot(p,c){return L.circleMarker([p.lat,p.lon],{radius:9,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).addTo(map);}

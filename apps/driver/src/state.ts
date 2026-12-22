@@ -70,7 +70,8 @@ export function reduce(s: DriverState, a: Action): DriverState {
     case 'me':
       return { ...s, label: a.label, trip: a.trip, sanctionedUntil: a.sanctionedUntil, free: a.trip ? false : s.free, pending: false };
     case 'conn':
-      return { ...s, conn: a.conn, pending: false }; // la respuesta pudo perderse con el socket
+      // la respuesta pudo perderse con el socket; el server no reenvía offer_closed y reenvía la oferta vigente tras 'online'
+      return { ...s, conn: a.conn, pending: false, ...(a.conn === 'online' ? { offer: null } : {}) };
     case 'free':
       return { ...s, free: a.free };
     case 'sent':

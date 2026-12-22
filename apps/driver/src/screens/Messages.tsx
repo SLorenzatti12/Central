@@ -1,7 +1,7 @@
 import type { MessageView } from '@central/core';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
 import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { useDriver } from '../useDriver';
 
@@ -18,9 +18,6 @@ export function Messages({ d, onBack }: { d: Driver; onBack: () => void }) {
   const [micError, setMicError] = useState<string | null>(null);
   const held = useRef(false); // el dedo sigue apoyado en el botón
   const [failedUri, setFailedUri] = useState<string | null>(null); // grabación sin enviar
-
-  // Sin esto, con el interruptor de silencio del iPhone no se oye el audio si nunca se grabó.
-  useEffect(() => { void setAudioModeAsync({ playsInSilentMode: true }).catch(() => {}); }, []);
 
   const play = (m: MessageView) => {
     setPlayError(null);

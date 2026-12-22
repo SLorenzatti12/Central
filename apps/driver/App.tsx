@@ -1,3 +1,4 @@
+import { setAudioModeAsync } from 'expo-audio';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
@@ -15,6 +16,8 @@ function KeepAwake() {
 
 function Driver({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const d = useDriver(session, onLogout);
+  // Una vez por sesión: sin esto, con el interruptor de silencio del iPhone no suena el tono de oferta ni el audio.
+  useEffect(() => { void setAudioModeAsync({ playsInSilentMode: true }).catch(() => {}); }, []);
   return <Home d={d} />;
 }
 
