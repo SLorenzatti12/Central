@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paymentLabel, secondsLeft, shouldSendFix } from './rules';
+import { nextStep, paymentLabel, secondsLeft, shouldSendFix } from './rules';
 
 const last = { lat: -31.43, lon: -62.08, at: 1_000_000 };
 
@@ -38,4 +38,11 @@ describe('paymentLabel', () => {
     expect(paymentLabel('cash')).toBe('Efectivo');
     expect(paymentLabel('company')).toBe('Cuenta empresa');
   });
+});
+
+describe('nextStep', () => {
+  it('asignado → en camino', () => expect(nextStep('assigned')).toEqual({ step: 'start_route', label: 'Voy en camino' }));
+  it('en camino → pasajero a bordo', () => expect(nextStep('en_route')).toEqual({ step: 'pickup', label: 'Pasajero a bordo' }));
+  it('con pasajero → finalizar', () => expect(nextStep('on_board')).toEqual({ step: 'finish', label: 'Finalizar viaje' }));
+  it('finalizado → null', () => expect(nextStep('finished')).toBeNull());
 });

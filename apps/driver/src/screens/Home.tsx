@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapWeb } from '../MapWeb';
+import { nextStep, paymentLabel, STATUS_LABEL } from '../rules';
 import { Offer } from './Offer';
 import type { useDriver } from '../useDriver';
 
@@ -15,6 +16,9 @@ export function Home({ d }: { d: Driver }) {
     const t = setTimeout(clearNote, 5000);
     return () => clearTimeout(t);
   }, [s.note, clearNote]);
+  const [offline, setOffline] = useState(false);
+  const step = s.trip ? nextStep(s.trip.status) : null;
+  useEffect(() => setOffline(false), [s.trip?.status]);
   const replaced = s.conn === 'replaced';
   const bar =
     s.conn === 'online' ? { bg: '#16a34a', text: 'Conectado' }
@@ -37,6 +41,24 @@ export function Home({ d }: { d: Driver }) {
       {s.note && <Text style={styles.note}>{s.note}</Text>}
       {gpsError && <Text style={styles.gpsError}>{gpsError}</Text>}
       {sanctioned && <Text style={styles.sanction}>Sancionado hasta {hhmm(s.sanctionedUntil!)}</Text>}
+      {s.trip && (
+        <View style={styles.trip}>
+          <Text style={styles.tripStatus}>{STATUS_LABEL[s.trip.status] ?? s.trip.status}</Text>
+          <Text style={styles.tripAddress}>{s.trip.address}</Text>
+          {s.trip.observation && <Text style={styles.tripLine}>{s.trip.observation}</Text>}
+          <Text style={styles.tripLine}>{paymentLabel(s.trip.payment)}</Text>
+          {offline && <Text style={styles.offline}>Sin conexión, reintentá</Text>}
+          {step && (
+            <Pressable
+              style={[styles.tripBtn, s.pending && styles.disabled]}
+              disabled={s.pending}
+              onPress={() => setOffline(!d.send({ t: 'trip', orderId: s.trip!.orderId, step: step.step }))}
+            >
+              <Text style={styles.tripBtnText}>{step.label}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <View style={styles.map}>
         <MapWeb me={fix} pickup={s.trip?.pickup ?? null} />
       </View>
@@ -65,6 +87,13 @@ const styles = StyleSheet.create({
   sanction: { textAlign: 'center', padding: 8, backgroundColor: '#fee2e2', color: '#991b1b', fontWeight: '600' },
   note: { textAlign: 'center', padding: 8, backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '600' },
   map: { flex: 1 },
+  trip: { padding: 16, backgroundColor: '#eff6ff' },
+  tripStatus: { color: '#1d4ed8', fontWeight: '700', marginBottom: 4 },
+  tripAddress: { fontSize: 22, fontWeight: '800', marginBottom: 4 },
+  tripLine: { fontSize: 16, marginBottom: 4 },
+  offline: { color: '#c62828', fontWeight: '600', marginBottom: 8 },
+  tripBtn: { marginTop: 8, backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 18, alignItems: 'center' },
+  tripBtnText: { color: '#fff', fontSize: 20, fontWeight: '800' },
   state: { margin: 16, borderRadius: 16, paddingVertical: 28, alignItems: 'center' },
   stateText: { fontSize: 28, fontWeight: '800' },
   disabled: { opacity: 0.5 },

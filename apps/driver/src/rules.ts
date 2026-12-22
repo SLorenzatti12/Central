@@ -1,4 +1,4 @@
-import type { Payment } from '@central/core';
+import type { OrderStatus, Payment } from '@central/core';
 
 const R = 6_371_000;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -25,3 +25,14 @@ const PAYMENT: Record<Payment, string> = {
   cash: 'Efectivo', transfer: 'Transferencia', debit: 'Débito', qr: 'QR', company: 'Cuenta empresa', art: 'ART',
 };
 export const paymentLabel = (p: Payment): string => PAYMENT[p];
+
+const STEPS: Partial<Record<OrderStatus, { step: 'start_route' | 'pickup' | 'finish'; label: string }>> = {
+  assigned: { step: 'start_route', label: 'Voy en camino' },
+  en_route: { step: 'pickup', label: 'Pasajero a bordo' },
+  on_board: { step: 'finish', label: 'Finalizar viaje' },
+};
+export const nextStep = (status: OrderStatus) => STEPS[status] ?? null;
+
+export const STATUS_LABEL: Partial<Record<OrderStatus, string>> = {
+  assigned: 'Asignado', en_route: 'En camino', on_board: 'Con pasajero',
+};
