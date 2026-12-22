@@ -67,7 +67,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
         <td>{o.scheduledAt ? whenLabel(o.scheduledAt, now) : hhmm(o.createdAt)}</td>
         <td className="num">{waitLabel(o.createdAt, now)}</td>
         <td>{o.phone ?? ''}</td>
-        <td><strong>{o.address}</strong>{o.priority && <span className="prio"> PRIORIDAD</span>}</td>
+        <td><strong>{o.address}</strong>{o.priority && <span className="prio">PRIORIDAD</span>}</td>
         <td className="obs" title={o.observation ?? ''}>{o.observation ?? ''}</td>
         {!manual && <><td>{movil}</td><td>{km(o.distanceM)}</td><td>{o.startedAt ? hhmm(o.startedAt) : ''}</td></>}
         <td>{o.createdByName ?? ''}</td>

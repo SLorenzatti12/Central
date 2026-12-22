@@ -56,4 +56,4 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .open-map { position: absolute; top: 8px; right: 8px; z-index: 1000; font-size: 12px; }
 .map-only { height: 100vh; width: 100vw; }
 .order-form .num-field { flex: 0 1 90px; }
-.prio { color: #b91c1c; font-weight: 700; font-size: 0.8em; }
+.prio { display: inline-block; margin-left: 0.4em; padding: 0 0.35em; border-radius: 3px; background: #b91c1c; color: #fff; font-weight: 700; font-size: 0.75em; }
