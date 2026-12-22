@@ -64,7 +64,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
       <strong>{o.address}</strong>{' '}
       {manual
         ? <span>{waitLabel(o.createdAt, now)}</span>
-        : <span>{STATUS[o.status]}{o.driverId ? ` · ${live.moviles[o.driverId]?.label ?? o.driverId}` : ''}{o.scheduledAt ? ` · ${whenLabel(o.scheduledAt, now)}` : ''}</span>}
+        : <span>{STATUS[o.status]}{o.driverId ? ` · ${live.moviles[o.driverId]?.label ?? 'móvil sin conexión'}` : ''}{o.scheduledAt ? ` · ${whenLabel(o.scheduledAt, now)}` : ''}</span>}
       {manual && <button onClick={() => open('assign')}>Asignar</button>}
       <button onClick={() => open('cancel')}>Cancelar</button>
       <button onClick={() => open('history')}>Historial</button>

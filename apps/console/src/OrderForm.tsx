@@ -106,9 +106,11 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
           ))}
         </div>
       )}
-      <label>Dirección <input value={d.address} onChange={(e) => set({ address: e.target.value, chosen: null })} /></label>
-      <button type="button" onClick={search}>Buscar</button>
-      <button type="button" onClick={onPickRequest}>Marcar en el mapa</button>
+      <div className="row">
+        <label>Dirección <input value={d.address} onChange={(e) => set({ address: e.target.value, chosen: null })} /></label>
+        <button type="button" onClick={search}>Buscar</button>
+        <button type="button" onClick={onPickRequest}>Marcar en el mapa</button>
+      </div>
       {results.map((r, i) => (
         <button type="button" key={i} onClick={() => { set({ address: r.label, chosen: r.pickup }); onPickClear(); setResults([]); }}>{r.label}</button>
       ))}
@@ -120,9 +122,11 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
           <label key={v}><input type="checkbox" checked={d.filters.includes(v)} onChange={(e) => set({ filters: e.target.checked ? [...d.filters, v] : d.filters.filter((f) => f !== v) })} /> {l}</label>
         ))}
       </fieldset>
+      <div className="row">
       <label>Pago <select value={d.payment} onChange={(e) => set({ payment: e.target.value })}>{PAYMENTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label><input type="checkbox" checked={d.prepaid} onChange={(e) => set({ prepaid: e.target.checked })} /> Cobrado por adelantado</label>
       <label>Canal <select value={d.channel} onChange={(e) => set({ channel: e.target.value })}>{CHANNELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      </div>
       <label>Programar <input type="datetime-local" value={d.scheduledAt} onChange={(e) => set({ scheduledAt: e.target.value })} /></label>
       <button type="submit" disabled={!d.address || !point || sending}>Cargar pedido</button>
       {msg && <p role="status">{msg}</p>}
