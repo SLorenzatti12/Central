@@ -12,7 +12,7 @@ let n = 0;
 const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: ['ac'], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
-  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null,
   createdAt: T0, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 
@@ -21,6 +21,17 @@ beforeEach(async () => { await sql`truncate orders, order_events`; });
 afterAll(async () => { await sql.end(); });
 
 describe('orders repo', () => {
+  it('stores createdByName, distanceM and startedAt', async () => {
+    const o = mk({ createdByName: 'ana' });
+    await insertOrder(sql, o, 'op1');
+    expect((await getOrder(sql, o.id))!.createdByName).toBe('ana');
+    await transitionOrder(sql, o.id, { type: 'offer', driverId: 'd1', deadline: T0, distanceM: 1250 }, T0, 'system');
+    await transitionOrder(sql, o.id, { type: 'accept', driverId: 'd1' }, T0, 'd1');
+    const r = await transitionOrder(sql, o.id, { type: 'start_route' }, new Date(T0.getTime() + 5000), 'd1');
+    expect(r).toMatchObject({ distanceM: 1250, startedAt: new Date(T0.getTime() + 5000) });
+    expect(await getOrder(sql, o.id)).toEqual(r);
+  });
+
   it('insert then read active', async () => {
     const o = mk({ phone: '351' });
     await insertOrder(sql, o, 'op1');
@@ -35,7 +46,7 @@ describe('orders repo', () => {
     const o = mk();
     await insertOrder(sql, o, 'op1');
     const deadline = new Date(T0.getTime() + 60_000);
-    const r = await transitionOrder(sql, o.id, { type: 'offer', driverId: 'd1', deadline }, T0, 'sys');
+    const r = await transitionOrder(sql, o.id, { type: 'offer', driverId: 'd1', deadline, distanceM: null }, T0, 'sys');
     expect(r.status).toBe('offered');
     expect(await getOrder(sql, o.id)).toEqual(r);
     expect(r.offerDeadline).toEqual(deadline);

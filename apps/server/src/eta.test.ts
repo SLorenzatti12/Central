@@ -15,7 +15,20 @@ describe('createOsrmEta', () => {
     const f = ok([[10], [20]]);
     await createOsrmEta('http://osrm', f as any).etas([near, far], to);
     expect(f.mock.calls[0]![0]).toBe(
-      'http://osrm/table/v1/driving/-62.083,-31.429;-62.05,-31.4;-62.083,-31.428?sources=0;1&destinations=2');
+      'http://osrm/table/v1/driving/-62.083,-31.429;-62.05,-31.4;-62.083,-31.428?sources=0;1&destinations=2&annotations=duration,distance');
+  });
+
+  it('fills distM (meters, rounded) from distances and asks for them', async () => {
+    const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ code: 'Ok', durations: [[120]], distances: [[1250.4]] })));
+    const r = await createOsrmEta('http://osrm', f as any).etas([near], to);
+    expect(r.distM?.get('near')).toBe(1250);
+    expect(f.mock.calls[0]![0]).toContain('annotations=duration,distance');
+  });
+
+  it('degraded fallback has no distM', async () => {
+    const r = await createOsrmEta('http://osrm', vi.fn(async () => { throw new Error('down'); }) as any).etas([near], to);
+    expect(r.degraded).toBe(true);
+    expect(r.distM).toBeUndefined();
   });
 
   it('strips trailing slash from baseUrl', async () => {

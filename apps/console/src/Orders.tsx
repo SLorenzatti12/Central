@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, errorText } from './api';
 import type { Live } from './live';
 import { movilShort } from './movilStatus';
-import { hhmm, hhmmss, whenLabel } from './time';
+import { hhmm, hhmmss, km, whenLabel } from './time';
 
 type O = Live['orders'][string];
 type Candidates = { candidates: { driverId: string; label: string; etaSec: number | null }[]; degraded: boolean };
@@ -69,7 +69,8 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
         <td>{o.phone ?? ''}</td>
         <td><strong>{o.address}</strong></td>
         <td className="obs" title={o.observation ?? ''}>{o.observation ?? ''}</td>
-        {!manual && <td>{movil}</td>}
+        {!manual && <><td>{movil}</td><td>{km(o.distanceM)}</td><td>{o.startedAt ? hhmm(o.startedAt) : ''}</td></>}
+        <td>{o.createdByName ?? ''}</td>
         {!manual && <td>{STATUS[o.status]}</td>}
         <td className="acts">
           {manual && <button onClick={() => open('assign')}>Asignar</button>}
@@ -78,7 +79,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
         </td>
       </tr>
       {(panel || error) && (
-        <tr className="detail"><td colSpan={manual ? 6 : 8}>
+        <tr className="detail"><td colSpan={manual ? 7 : 11}>
           {panel === 'assign' && cands && (
             <div>
               {cands.degraded && <p>ETA aproximada</p>}
@@ -108,7 +109,7 @@ function Table({ orders, live, now, manual }: { orders: O[]; live: Live; now: Da
   return (
     <div className="table-wrap">
       <table className="orders">
-        <thead><tr><th>Hora</th><th>Demora</th><th>Teléfono</th><th>Dirección</th><th title="Observación">Obs.</th>{!manual && <><th>Móvil</th><th>Estado</th></>}<th /></tr></thead>
+        <thead><tr><th>Hora</th><th>Demora</th><th>Teléfono</th><th>Dirección</th><th title="Observación">Obs.</th>{!manual && <><th>Móvil</th><th>Distancia</th><th>Salida</th></>}<th>Operador</th>{!manual && <th>Estado</th>}<th /></tr></thead>
         <tbody>{orders.map((o) => <Row key={o.id} o={o} live={live} now={now} manual={manual} />)}</tbody>
       </table>
     </div>

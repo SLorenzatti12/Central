@@ -3,7 +3,24 @@ import { render, screen } from '@testing-library/react';
 import { EMPTY, type Live } from './live';
 import { StatusBar } from './StatusBar';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
+
+it('muestra la operadora de la sesión', () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ summary: { finishedAuto: 0, finishedManual: 0 } }) }));
+  sessionStorage.setItem('central.token', 't');
+  sessionStorage.setItem('central.role', 'operator');
+  sessionStorage.setItem('central.user', 'ana');
+  render(<StatusBar live={EMPTY} now={new Date()} />);
+  expect(screen.getByText('Operadora: ana')).toBeInTheDocument();
+});
+
+it('sin usuario en la sesión no muestra la operadora', () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ summary: { finishedAuto: 0, finishedManual: 0 } }) }));
+  sessionStorage.setItem('central.token', 't');
+  sessionStorage.setItem('central.role', 'operator');
+  render(<StatusBar live={EMPTY} now={new Date()} />);
+  expect(screen.queryByText(/Operadora/)).toBeNull();
+});
 
 it('cuenta pedidos y móviles del estado en vivo y muestra los viajes del turno', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ summary: { finishedAuto: 4, finishedManual: 2 } }) }));

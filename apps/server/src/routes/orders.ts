@@ -5,6 +5,7 @@ import type { Channel, Filter, LatLon, Order, Payment } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { Conflict } from '../dispatcher.js';
 import { geocode, inCity } from '../geocode.js';
+import { operatorUsername } from '../repos/people.js';
 import { fixesBetween } from '../repos/fixes.js';
 import { activeSanctions } from '../repos/sanctions.js';
 import { StaleOrder, activeOrders, getOrder, insertOrder, orderEvents, recentAddressesByPhone } from '../repos/orders.js';
@@ -57,7 +58,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
         id: b.id ?? randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
         observation: b.observation?.trim() || null, filters: b.filters, payment: b.payment, prepaid: b.prepaid,
         channel: b.channel, phone: b.phone?.replace(/\D/g, '') || null, scheduledAt: future ? sched : null,
-        driverId: null, offerDeadline: null, everManual: false, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
+        driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: await operatorUsername(sql, req.auth!.subjectId), createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
       };
       try {
         await insertOrder(sql, order, req.auth!.subjectId);

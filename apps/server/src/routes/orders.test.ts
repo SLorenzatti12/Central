@@ -47,6 +47,8 @@ describe('orders api', () => {
     expect((await getOrder(sql, id))!.status).toBe('pending');
     const [ev] = await sql`select actor from order_events where order_id = ${id}`;
     expect(ev!.actor).toBe('op1');
+    expect(r.json().createdByName).toBe('ana');
+    expect((await getOrder(sql, id))!.createdByName).toBe('ana');
   });
 
   it('pushes a new scheduled order to operators', async () => {

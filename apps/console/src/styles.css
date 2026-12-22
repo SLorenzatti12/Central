@@ -4,7 +4,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .console { height: 100vh; display: flex; flex-direction: column; }
 .console h1 { margin: 0; padding: 4px 12px; font-size: 1rem; }
 .console main { flex: 1; display: flex; min-height: 0; }
-.map { flex: 0 0 50%; }
+.map { flex: 0 0 50%; position: relative; }
 .panels { flex: 1; overflow-y: auto; padding: 8px; }
 .banner { padding: 6px 12px; color: #fff; font-weight: 600; }
 .banner.offline { background: #dc2626; }
@@ -49,3 +49,9 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .leaflet-tooltip.movil-num::before { display: none; }
 .statusbar { display: flex; gap: 20px; padding: 4px 12px; font-size: 13px; background: #111827; color: #e5e7eb; }
 .statusbar .clock { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* mapa: casita del pedido, línea del móvil y ventana "solo mapa" */
+.order-house { background: none; border: 0; }
+.order-address { font-size: 12px; font-weight: 600; }
+.open-map { position: absolute; top: 8px; right: 8px; z-index: 1000; font-size: 12px; }
+.map-only { height: 100vh; width: 100vw; }

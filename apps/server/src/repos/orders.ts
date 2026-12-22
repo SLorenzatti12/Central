@@ -15,7 +15,7 @@ function toOrder(r: Record<string, any>): Order {
     id: r.id, status: r.status, address: r.address, pickup: { lat: r.pickup_lat, lon: r.pickup_lon },
     observation: r.observation, filters: r.filters, payment: r.payment, prepaid: r.prepaid,
     channel: r.channel, phone: r.phone, scheduledAt: r.scheduled_at, driverId: r.driver_id,
-    offerDeadline: r.offer_deadline, everManual: r.ever_manual, createdAt: r.created_at,
+    offerDeadline: r.offer_deadline, everManual: r.ever_manual, distanceM: r.distance_m, startedAt: r.started_at, createdByName: r.created_by_name, createdAt: r.created_at,
     finishedAt: r.finished_at, cancelReason: r.cancel_reason, cancelledAt: r.cancelled_at,
   };
 }
@@ -23,10 +23,10 @@ function toOrder(r: Record<string, any>): Order {
 export async function insertOrder(sql: Sql, o: Order, actor: string): Promise<void> {
   await sql.begin(async tx => {
     await tx`insert into orders (id, status, address, pickup_lat, pickup_lon, observation, filters, payment, prepaid,
-        channel, phone, scheduled_at, driver_id, offer_deadline, ever_manual, created_at, finished_at, cancel_reason, updated_at)
+        channel, phone, scheduled_at, driver_id, offer_deadline, ever_manual, created_at, finished_at, cancel_reason, created_by_name, updated_at)
       values (${o.id}, ${o.status}, ${o.address}, ${o.pickup.lat}, ${o.pickup.lon}, ${o.observation}, ${o.filters},
         ${o.payment}, ${o.prepaid}, ${o.channel}, ${o.phone}, ${o.scheduledAt}, ${o.driverId}, ${o.offerDeadline},
-        ${o.everManual}, ${o.createdAt}, ${o.finishedAt}, ${o.cancelReason}, ${o.createdAt})`;
+        ${o.everManual}, ${o.createdAt}, ${o.finishedAt}, ${o.cancelReason}, ${o.createdByName}, ${o.createdAt})`;
     await tx`insert into order_events (order_id, at, event, actor)
       values (${o.id}, ${o.createdAt}, ${tx.json({ type: 'created' })}, ${actor})`;
   });
@@ -53,7 +53,7 @@ export async function transitionOrder(sql: Sql, id: string, ev: OrderEvent, now:
     }
     const upd = await tx`update orders set status = ${next.status}, driver_id = ${next.driverId},
         offer_deadline = ${next.offerDeadline}, ever_manual = ${next.everManual}, finished_at = ${next.finishedAt},
-        cancel_reason = ${next.cancelReason}, scheduled_at = ${next.scheduledAt}, updated_at = ${now},
+        cancel_reason = ${next.cancelReason}, distance_m = ${next.distanceM}, started_at = ${next.startedAt}, scheduled_at = ${next.scheduledAt}, updated_at = ${now},
         cancelled_at = case when ${next.status} = 'cancelled' then ${now}::timestamptz else cancelled_at end
       where id = ${id} and status = ${prev.status}`;
     if (upd.count === 0) throw new StaleOrder(id);

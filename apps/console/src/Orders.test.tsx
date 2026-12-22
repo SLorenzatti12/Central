@@ -6,7 +6,7 @@ import { Orders, waitLabel } from './Orders';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const order = (id: string, status: string, createdAt: string, extra = {}) =>
-  ({ id, status, address: `Calle ${id}`, observation: null, filters: [], payment: 'cash', channel: 'phone', scheduledAt: null, driverId: null, offerDeadline: null, createdAt, everManual: false, ...extra }) as never;
+  ({ id, status, address: `Calle ${id}`, observation: null, filters: [], payment: 'cash', channel: 'phone', scheduledAt: null, driverId: null, offerDeadline: null, createdAt, everManual: false, distanceM: null, startedAt: null, createdByName: null, ...extra }) as never;
 const liveOf = (orders: unknown[], moviles = {}): Live => ({ ...EMPTY, moviles, orders: Object.fromEntries((orders as { id: string }[]).map((o) => [o.id, o])) as never });
 const reply = (body: unknown, status = 200) => vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
 
@@ -20,6 +20,25 @@ describe('waitLabel', () => {
 });
 
 describe('Orders', () => {
+  it('activos muestra Distancia, Salida y Operador; manual sólo Operador', () => {
+    const salida = new Date(2026, 11, 21, 14, 5).toISOString();
+    render(<Orders live={liveOf([
+      order('m', 'manual', '2026-12-21T11:59:00.000Z', { createdByName: 'bea' }),
+      order('r', 'en_route', '2026-12-21T11:00:00.000Z', { distanceM: 1250, startedAt: salida, createdByName: 'ana' }),
+    ])} now={NOW} />);
+    const [manual, activos] = screen.getAllByRole('table');
+    const heads = (t: HTMLElement) => within(t).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads(activos!)).toEqual(expect.arrayContaining(['Distancia', 'Salida', 'Operador']));
+    expect(heads(manual!)).toContain('Operador');
+    expect(heads(manual!)).not.toContain('Distancia');
+    expect(heads(manual!)).not.toContain('Salida');
+    expect(within(activos!).getByText('1,3 km')).toBeInTheDocument();
+    expect(within(activos!).getByText('14:05')).toBeInTheDocument();
+    expect(within(activos!).getByText('ana')).toBeInTheDocument();
+    expect(within(manual!).getByText('bea')).toBeInTheDocument();
+  });
+
+
   it('manual arriba, el más viejo primero, con alarma; sin manual no hay alarma', () => {
     const l = liveOf([
       order('nuevo', 'manual', '2026-12-21T11:59:00.000Z'),
