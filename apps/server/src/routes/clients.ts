@@ -10,7 +10,10 @@ export async function clientRoutes(app: FastifyInstance): Promise<void> {
   const digits = (p: string) => p.replace(/\D/g, '');
 
   app.get<{ Params: { phone: string } }>('/clients/:phone/note', { ...op, schema: { params } },
-    async req => ({ note: await getClientNote(sql, digits(req.params.phone)) }));
+    async req => {
+      const phone = digits(req.params.phone);
+      return { note: phone ? await getClientNote(sql, phone) : null };
+    });
 
   app.put<{ Params: { phone: string }; Body: { note: string } }>('/clients/:phone/note',
     { ...op, schema: { params, body: { type: 'object', additionalProperties: false, required: ['note'], properties: { note: { type: 'string', maxLength: 500 } } } } },

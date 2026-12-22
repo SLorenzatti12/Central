@@ -227,24 +227,108 @@ describe('OrderForm', () => {
       expect(new Set(box.map((b: { id: string }) => b.id)).size).toBe(3);
     });
 
-    it('nota: la respuesta tardía no pisa lo escrito, la posterior al reset se ignora y un GET fallido deja vacío', async () => {
-      let resolve!: (v: unknown) => void;
-      route('x', (m, p) => (m === 'GET' && p.endsWith('/note') ? new Promise((r) => { resolve = r; }) : undefined));
+    const note = () => screen.getByLabelText('Nota fija del cliente');
+    const pending = () => {
+      const rs: ((v: unknown) => void)[] = [];
+      return { rs, extra: (m: string, p: string) => (m === 'GET' && p.endsWith('/note') ? new Promise((r) => { rs.push(r); }) : undefined) };
+    };
+
+    it('nota: la respuesta tardía no pisa lo escrito', async () => {
+      const g = pending();
+      route('x', g.extra);
       render(<OrderForm {...props} pick={P} />);
       await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
       await userEvent.tab();
-      await userEvent.type(screen.getByLabelText('Nota fija del cliente'), 'mía');
-      resolve({ note: 'vieja' });
+      await userEvent.type(note(), 'mía');
+      g.rs[0]!({ note: 'vieja' });
       await new Promise((r) => setTimeout(r, 20));
-      expect(screen.getByLabelText('Nota fija del cliente')).toHaveValue('mía');
-      // respuesta que llega después de cargar el pedido (reset)
+      expect(note()).toHaveValue('mía');
+    });
+
+    it('nota: la respuesta de A que llega con el teléfono ya cambiado a B se ignora', async () => {
+      const g = pending();
+      route('x', g.extra);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await userEvent.click(screen.getByLabelText('Teléfono'));
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564222222');
+      g.rs[0]!({ note: 'de A' });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(note()).toHaveValue('');
+    });
+
+    it('nota: la respuesta que llega después de cargar el pedido (reset) se ignora', async () => {
+      const g = pending();
+      route('x', g.extra);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
       await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
       await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
       await waitFor(() => expect(posts()).toHaveLength(1));
-      expect(screen.getByLabelText('Nota fija del cliente')).toHaveValue('');
-      resolve({ note: 'tardía' });
+      await waitFor(() => expect(screen.getByLabelText('Calle')).toHaveValue(''));
+      g.rs[0]!({ note: 'tardía' });
       await new Promise((r) => setTimeout(r, 20));
-      expect(screen.getByLabelText('Nota fija del cliente')).toHaveValue('');
+      expect(note()).toHaveValue('');
+    });
+
+    it('nota de A no viaja ni se guarda para B si se envía con Enter sin salir del teléfono', async () => {
+      route('de A');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await screen.findByDisplayValue('de A');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564222222{enter}');
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBeUndefined();
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
+    it('nota de A no sobrevive si el teléfono se borra', async () => {
+      route('de A');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await screen.findByDisplayValue('de A');
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      expect(note()).toHaveValue('');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBeUndefined();
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
+    it('volver a salir del teléfono con el mismo número no pisa la nota escrita', async () => {
+      route('x');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await screen.findByDisplayValue('x');
+      await userEvent.type(note(), ' mía');
+      await userEvent.click(screen.getByLabelText('Teléfono'));
+      await userEvent.tab();
+      expect(note()).toHaveValue('x mía');
+      expect(calls('GET', '/clients/3564123456/note')).toHaveLength(1);
+    });
+
+    it('direcciones anteriores que llegan después del reset no reaparecen', async () => {
+      let sug!: (v: unknown) => void;
+      route(null, (m, p) => (m === 'GET' && p.startsWith('/suggest/') ? new Promise((r) => { sug = r; }) : undefined));
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      await waitFor(() => expect(screen.getByLabelText('Calle')).toHaveValue(''));
+      sug([{ address: 'Belgrano 5', pickup: P }]);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByRole('button', { name: 'Belgrano 5' })).toBeNull();
     });
 
     it('nota: respuesta de otro teléfono se ignora y un GET fallido deja el campo vacío', async () => {
@@ -275,7 +359,7 @@ describe('OrderForm', () => {
       await userEvent.clear(screen.getByLabelText('Cantidad de móviles'));
       await userEvent.type(screen.getByLabelText('Cantidad de móviles'), '3');
       await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
-      expect(await screen.findByRole('status')).not.toHaveTextContent('Pedido cargado');
+      expect(await screen.findByRole('status')).toHaveTextContent(/^Se cargaron 1 de 3: /);
       expect(screen.getByLabelText('Calle')).toHaveValue('Mitre');
       const first = posts().map((c) => c[2].id);
       expect(first).toHaveLength(2);

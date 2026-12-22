@@ -20,6 +20,7 @@ Que el formulario "Cargar pedido" tenga lo que las operadoras usan hoy en AirTra
 2. **Nota fija del cliente.** Al salir del campo Teléfono, si ese número tiene una nota guardada, aparece en el campo "Nota fija del cliente", que es editable.
    - Al cargar el pedido, si la nota cambió, se guarda para ese teléfono. Si se borra, se elimina.
    - La nota se suma al principio de la observación del pedido: `"<nota> · <observación>"`. Así se ve en la tabla (Obs.) y en la oferta de la app del chofer, sin tocar la app. **[a confirmar]**
+   - Sin conexión, el cambio de la nota no se guarda (sí va en la observación del pedido). **[a confirmar]**
 3. **Prioridad.** Es una casilla "Prioridad" en el formulario.
    - El pedido con prioridad aparece primero en su tabla y lleva una marca visible "PRIORIDAD".
    - El tick procesa primero los pendientes prioritarios.

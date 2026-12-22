@@ -35,6 +35,10 @@ describe('client note api', () => {
     expect((await call('GET', '/clients/3564123456/note')).json()).toEqual({ note: null });
   });
 
+  it('GET without digits returns null', async () => {
+    expect((await call('GET', '/clients/abc/note')).json()).toEqual({ note: null });
+  });
+
   it('PUT then GET with a punctuated phone; blank note deletes', async () => {
     const put = await call('PUT', '/clients/3564123456/note', { note: 'Portón verde' });
     expect(put.json()).toEqual({ note: 'Portón verde' });

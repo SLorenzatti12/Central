@@ -19,7 +19,7 @@ const errText = errorText;
 
 const MAX_QTY = 5;
 // un id por posible móvil: reintentar tras un fallo parcial no duplica pedidos
-const empty = () => ({ ids: Array.from({ length: MAX_QTY }, () => crypto.randomUUID()), phone: '', street: '', number: '', note: '', noteRead: '', priority: false, qty: '1', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
+const empty = () => ({ ids: Array.from({ length: MAX_QTY }, () => crypto.randomUUID()), phone: '', street: '', number: '', note: '', noteRead: '', noteFor: '', priority: false, qty: '1', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
 
 export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }: { pick: LatLon | null; onPickRequest: () => void; onPickClear: () => void; online: boolean; onPoint?: (p: LatLon | null) => void }) {
   const [d, setD] = useState(empty);
@@ -68,22 +68,27 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   async function suggest() {
     const digits = d.phone.replace(/\D/g, '');
     if (digits.length < 6) return;
-    const gen = ++noteGen.current;
-    set({ note: '', noteRead: '' });
-    void api<{ note: string | null }>('GET', `/clients/${digits}/note`).then((r) => {
-      if (gen !== noteGen.current) return;
-      const n = r?.note ?? '';
-      // no pisa lo que el operador ya escribió mientras tanto
-      setD((x) => (x.note === x.noteRead && x.phone.replace(/\D/g, '') === digits ? { ...x, note: n, noteRead: n } : x));
-    }, () => {});
-    setPrevious(await api<typeof previous>('GET', `/suggest/phone/${digits}`).catch(() => []));
+    let gen = noteGen.current;
+    if (digits !== d.noteFor) { // mismo número: no recarga ni pisa lo que el operador escribió
+      gen = ++noteGen.current;
+      set({ note: '', noteRead: '', noteFor: digits });
+      void api<{ note: string | null }>('GET', `/clients/${digits}/note`).then((r) => {
+        if (gen !== noteGen.current) return;
+        const n = r?.note ?? '';
+        // no pisa lo que el operador ya escribió mientras tanto
+        setD((x) => (x.note === x.noteRead && x.phone.replace(/\D/g, '') === digits ? { ...x, note: n, noteRead: n } : x));
+      }, () => {});
+    }
+    const prev = await api<typeof previous>('GET', `/suggest/phone/${digits}`).catch(() => []);
+    if (gen === noteGen.current) setPrevious(prev);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!point || sending) return;
     const digits = d.phone.replace(/\D/g, '');
-    const note = d.note.trim();
+    const mine = d.noteFor === digits; // la nota sólo vale para el teléfono con que se leyó
+    const note = mine ? d.note.trim() : '';
     const qty = Math.min(MAX_QTY, Math.max(1, Math.trunc(Number(d.qty)) || 1));
     const mk = (i: number): Body => {
       const observation = [note, d.observation, qty > 1 ? `(móvil ${i + 1} de ${qty})` : ''].filter(Boolean).join(' · ');
@@ -100,13 +105,13 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
     setSending(true);
     try {
       // offline la nota no se encola: igual viaja en la observación
-      if (online && digits.length >= 6 && note !== d.noteRead.trim()) await api('PUT', `/clients/${digits}/note`, { note }).catch(() => {});
+      if (online && digits.length >= 6 && mine && note !== d.noteRead.trim()) await api('PUT', `/clients/${digits}/note`, { note }).catch(() => {});
       for (let i = 0; i < bodies.length; i++) {
         try {
           if (!online) throw new Offline();
           await api('POST', '/orders', bodies[i]);
         } catch (err) {
-          if (!(err instanceof Offline)) return setMsg(errText(err));
+          if (!(err instanceof Offline)) return setMsg(`Se cargaron ${i} de ${qty}: ${errText(err)}`);
           writeOutbox([...readOutbox(), ...bodies.slice(i)]);
           setMsg('Sin conexión: se enviará al volver');
           break;
@@ -126,7 +131,12 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   return (
     <form className="order-form" onSubmit={submit}>
       <h2>Cargar pedido</h2>
-      <label>Teléfono <input value={d.phone} onChange={(e) => set({ phone: e.target.value })} onBlur={suggest} /></label>
+      <label>Teléfono <input value={d.phone} onChange={(e) => {
+        const phone = e.target.value;
+        if (phone.replace(/\D/g, '') === d.noteFor) return set({ phone });
+        noteGen.current++;
+        set({ phone, note: '', noteRead: '', noteFor: '' });
+      }} onBlur={suggest} /></label>
       {previous.length > 0 && (
         <div>
           <p>Direcciones anteriores</p>
