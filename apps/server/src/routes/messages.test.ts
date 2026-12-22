@@ -94,6 +94,19 @@ describe('messages', () => {
     expect((await audio('/messages/audio?to=d1', body, op, 'text/plain')).statusCode).toBe(415);
   });
 
+  it('audio supports byte ranges (iOS AVPlayer needs 206)', async () => {
+    const body = Buffer.from('0123456789');
+    const url = (await audio('/messages/audio?to=d1', body, op, 'audio/mpeg')).json().audioUrl as string;
+    const get = (range: string) => app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${d1}`, range } });
+    const r = await get('bytes=0-1');
+    expect(r.statusCode).toBe(206);
+    expect(r.headers['content-range']).toBe('bytes 0-1/10');
+    expect(r.headers['content-type']).toBe('audio/mpeg');
+    expect(r.payload).toBe('01');
+    expect((await get('bytes=7-')).payload).toBe('789');
+    expect((await get('bytes=50-')).statusCode).toBe(416);
+  });
+
   it('audio is only served to operators, recipients and sender (404 otherwise)', async () => {
     const toOps = (await audio('/messages/audio?to=operators', Buffer.from('a'), d1)).json().audioUrl as string;
     const toD1 = (await audio('/messages/audio?to=d1', Buffer.from('b'), op)).json().audioUrl as string;

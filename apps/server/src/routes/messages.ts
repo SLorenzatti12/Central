@@ -72,7 +72,14 @@ export async function messageRoutes(app: FastifyInstance): Promise<void> {
       // shortcut: lee el archivo entero (<= 2 MB), sin streaming por rangos.
       const data = await readFile(join(audioDir, m.audioFile)).catch(e => (e.code === 'ENOENT' ? null : Promise.reject(e)));
       if (!data) return reply.code(404).send({ error: 'not_found' });
-      return reply.type(m.audioType ?? 'application/octet-stream').send(data);
+      reply.type(m.audioType ?? 'application/octet-stream').header('accept-ranges', 'bytes');
+      // iOS AVPlayer only plays HTTP media when the server answers Range with 206.
+      const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+      if (!r || (!r[1] && !r[2])) return reply.send(data);
+      const start = r[1] ? Number(r[1]) : Math.max(0, data.length - Number(r[2]));
+      const end = r[1] && r[2] ? Math.min(Number(r[2]), data.length - 1) : data.length - 1;
+      if (start > end || start >= data.length) return reply.code(416).header('content-range', `bytes */${data.length}`).send();
+      return reply.code(206).header('content-range', `bytes ${start}-${end}/${data.length}`).send(data.subarray(start, end + 1));
     });
 
   app.get<{ Querystring: { since?: string } }>('/messages', { ...anyAuth, schema: { querystring: { type: 'object', properties: { since: { type: 'string' } } } } },
