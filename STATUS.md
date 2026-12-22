@@ -68,5 +68,18 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y del Grupo 2.
 
+## Preguntas para el usuario (necesarias para seguir)
+- **Grupo 2:** ¿confirmás las decisiones **[a confirmar]** del diseño (PR #4)? Son:
+  - la nota fija se suma a la observación;
+  - la prioridad no cambia a qué móvil se ofrece;
+  - la cantidad se resuelve como N pedidos;
+  - sin conexión, el cambio de la nota no se guarda.
+- **Grupo 3 (radio):**
+  - ¿"Hablar" tiene que ser voz en vivo (push-to-talk, como una radio) o alcanza con los mensajes de audio que ya existen, mostrados como panel de "últimas llamadas"?
+  - ¿Qué cuenta como "llamada" de un móvil: un audio, un botón de "llamar a la central" en la app, o ambos?
+- **Grupo 4 (zonas y tarifa):**
+  - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
+  - ¿Cómo se calcula el importe: tabla zona→zona, por km, o con un mínimo? ¿Hay tarifa nocturna?
+
 ## Próximo paso
-Que el usuario confirme las decisiones del Grupo 2. Después, el Grupo 3 (panel de radio) necesita definiciones del usuario sobre audio en vivo frente a mensajes.
+Mergear en orden #4 → #5 → #6, después de revisarlas. Con las respuestas de arriba, diseñar el Grupo 3.
