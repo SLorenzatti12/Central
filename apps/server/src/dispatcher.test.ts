@@ -1,0 +1,286 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import type { LatLon, Order, ToDriver, ToOperator } from '@central/core';
+import { createDb } from './db.js';
+import { migrate } from './migrate.js';
+import { buildApp } from './app.js';
+import { getConfig, saveConfig } from './repos/config.js';
+import { getOrder, insertOrder } from './repos/orders.js';
+import { Conflict, Dispatcher } from './dispatcher.js';
+import { Fleet } from './fleet.js';
+import type { EtaProvider } from './eta.js';
+
+const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
+const T0 = new Date('2026-01-01T12:00:00Z');
+let now = T0;
+const at = (sec: number) => new Date(now.getTime() + sec * 1000);
+// ETA falso: diferencia de latitud con el destino (el más cercano gana).
+const eta: EtaProvider = { etas: async (from, to) => ({ etaSec: new Map(from.map(f => [f.id, Math.abs(f.pos.lat - to.lat) * 1000])), degraded: false }) };
+let app: FastifyInstance;
+let d: Dispatcher;
+let toDrv: [string, ToDriver][] = [];
+let toOps: ToOperator[] = [];
+let n = 0;
+
+const mk = (p: Partial<Order> = {}): Order => ({
+  id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: 1, lon: 5 },
+  observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
+  createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
+});
+const order = async (p: Partial<Order> = {}) => { const o = mk(p); await insertOrder(sql, o, 'op1'); return o; };
+const movil = (id: string, pos: LatLon) => {
+  app.fleet.connect(id, `v${id}`, { driver: [], vehicle: [] }, id);
+  app.fleet.fix(id, pos, now);
+};
+const status = async (id: string) => (await getOrder(sql, id))!.status;
+const offersTo = (id: string) => toDrv.filter(([to, m]) => to === id && m.t === 'offer').map(([, m]) => m);
+const rejections = async (driverId: string) => Number((await sql`select count(*) from rejections where driver_id = ${driverId}`)[0]!.count);
+
+beforeAll(async () => {
+  await migrate(sql);
+  app = await buildApp({ sql, eta, audioDir: '/tmp', now: () => now });
+  await app.ready();
+  d = app.dispatcher;
+  const td = app.hub.toDriver.bind(app.hub); const to = app.hub.toOperators.bind(app.hub);
+  app.hub.toDriver = (id, m) => { toDrv.push([id, m]); td(id, m); };
+  app.hub.toOperators = m => { toOps.push(m); to(m); };
+});
+beforeEach(async () => {
+  await sql`truncate orders, order_events, sanctions, rejections, config`;
+  await saveConfig(sql, { centralZone: [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }, { lat: 1, lon: 0 }] });
+  app.deps.config.current = await getConfig(sql);
+  for (const m of app.fleet.list()) app.fleet.remove(m.driverId);
+  now = T0; toDrv = []; toOps = [];
+});
+afterAll(async () => { await app.close(); await sql.end(); });
+
+describe('dispatcher', () => {
+  it('offers to min eta movil', async () => {
+    movil('d1', { lat: 0.2, lon: 5 }); movil('d2', { lat: 0.9, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    const r = (await getOrder(sql, o.id))!;
+    expect(r).toMatchObject({ status: 'offered', driverId: 'd2', offerDeadline: at(60) });
+    expect(app.fleet.get('d2')!.pendingOfferOrderId).toBe(o.id);
+    expect(offersTo('d2')).toEqual([{ t: 'offer', orderId: o.id, address: 'Calle 1', pickup: { lat: 1, lon: 5 }, observation: null, payment: 'cash', scheduledAt: null, deadline: at(60).toISOString() }]);
+    expect(toOps.some(m => m.t === 'order' && m.order.status === 'offered')).toBe(true);
+  });
+
+  it('in_person offers to queue head', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 }); movil('d2', { lat: 0.9, lon: 0.9 });
+    expect(app.fleet.queue().map(e => e.driverId)).toEqual(['d1', 'd2']);
+    const o = await order({ channel: 'in_person', pickup: { lat: 0.9, lon: 0.9 } });
+    await d.dispatch(o.id);
+    expect((await getOrder(sql, o.id))!.driverId).toBe('d1');
+  });
+
+  it('queue head without signal emits queue_confirm; negative confirm skips to next', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 });
+    now = at(60);
+    movil('d2', { lat: 0.9, lon: 0.9 });
+    const o = await order({ channel: 'in_person', pickup: { lat: 0.9, lon: 0.9 } });
+    await d.dispatch(o.id);
+    expect(toOps).toContainEqual({ t: 'queue_confirm', orderId: o.id, driverId: 'd1' });
+    expect(await status(o.id)).toBe('pending');
+    await d.confirmQueue(o.id, 'd1', false);
+    expect(app.fleet.queue().map(e => e.driverId)).toEqual(['d2']);
+    expect((await getOrder(sql, o.id))!.driverId).toBe('d2');
+  });
+
+  it('positive queue confirm offers to that driver', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 });
+    now = at(60);
+    const o = await order({ channel: 'in_person' });
+    await d.dispatch(o.id);
+    await d.confirmQueue(o.id, 'd1', true);
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'offered', driverId: 'd1' });
+  });
+
+  it('accept assigns and clears pending offer', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    await d.reply('d1', o.id, true);
+    await d.reply('d1', o.id, true); // reintento: no debe cerrar como vencida
+    expect(toDrv.some(([, m]) => m.t === 'offer_closed' && m.reason === 'timeout')).toBe(false);
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'assigned', driverId: 'd1' });
+    expect(app.fleet.get('d1')).toMatchObject({ pendingOfferOrderId: null, state: 'busy' });
+    expect(toDrv).toContainEqual(['d1', { t: 'offer_closed', orderId: o.id, reason: 'accepted' }]);
+  });
+
+  it('reject goes to manual and records rejection', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    await d.reply('d1', o.id, false);
+    expect(await status(o.id)).toBe('manual');
+    expect(await rejections('d1')).toBe(1);
+    expect(app.fleet.get('d1')!.pendingOfferOrderId).toBeNull();
+    expect(toDrv).toContainEqual(['d1', { t: 'offer_closed', orderId: o.id, reason: 'rejected' }]);
+  });
+
+  it('timeout in tick goes to manual', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    now = at(30); await d.runTickOnce();
+    expect(await status(o.id)).toBe('offered');
+    now = at(31); await d.runTickOnce();
+    expect(await status(o.id)).toBe('manual');
+    expect(await rejections('d1')).toBe(1);
+    expect(app.fleet.get('d1')!.pendingOfferOrderId).toBeNull();
+    expect(toDrv).toContainEqual(['d1', { t: 'offer_closed', orderId: o.id, reason: 'timeout' }]);
+  });
+
+  it('late accept is rejected', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    now = at(61);
+    await d.reply('d1', o.id, true);
+    expect(toDrv).toContainEqual(['d1', { t: 'offer_closed', orderId: o.id, reason: 'timeout' }]);
+    expect(app.fleet.get('d1')!.pendingOfferOrderId).toBeNull();
+    await d.runTickOnce();
+    expect(await status(o.id)).toBe('manual');
+  });
+
+  it('third rejection within hour sanctions driver for 15 min', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    for (let i = 0; i < 3; i++) {
+      app.fleet.fix('d1', { lat: 0.5, lon: 5 }, now); // mantiene la señal
+      const o = await order();
+      await d.dispatch(o.id);
+      await d.reply('d1', o.id, false);
+      if (i < 2) expect((await sql`select * from sanctions`).length).toBe(0);
+      if (i < 2) now = at(600);
+    }
+    const s = await sql`select * from sanctions`;
+    expect(s).toHaveLength(1);
+    expect(s[0]).toMatchObject({ driver_id: 'd1', kind: 'auto', reason: 'Rechazos reiterados', from_at: now, until: at(900), created_by: null });
+    expect(toDrv).toContainEqual(['d1', { t: 'sanctioned', until: at(900).toISOString() }]);
+    expect(toOps.some(m => m.t === 'sanction' && m.sanction.driverId === 'd1')).toBe(true);
+    expect(toOps.some(m => m.t === 'movil' && m.movil.driverId === 'd1' && m.movil.sanctioned)).toBe(true);
+    // sancionado: no recibe ofertas
+    const o = await order();
+    await d.dispatch(o.id);
+    expect(await status(o.id)).toBe('manual');
+  });
+
+  it('manual assign is an offer and its rejection counts', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order({ status: 'manual', everManual: true });
+    await d.manualAssign(o.id, 'd1', 'op1');
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'offered', driverId: 'd1', offerDeadline: at(60) });
+    expect(offersTo('d1')).toHaveLength(1);
+    await d.reply('d1', o.id, false);
+    expect(await status(o.id)).toBe('manual');
+    expect(await rejections('d1')).toBe(1);
+  });
+
+  it('manual assign to busy movil fails', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    app.fleet.setState('d1', 'busy', now);
+    const o = await order({ status: 'manual' });
+    await expect(d.manualAssign(o.id, 'd1', 'op1')).rejects.toMatchObject({ reason: 'movil_unavailable' });
+    await expect(d.manualAssign(o.id, 'zz', 'op1')).rejects.toBeInstanceOf(Conflict);
+    const p = await order();
+    app.fleet.setState('d1', 'free', now);
+    await expect(d.manualAssign(p.id, 'd1', 'op1')).rejects.toMatchObject({ reason: 'not_manual' });
+    expect(await status(o.id)).toBe('manual');
+  });
+
+  it('scheduled order dispatches 15 min before', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order({ status: 'scheduled', scheduledAt: at(20 * 60) });
+    await d.runTickOnce();
+    expect(await status(o.id)).toBe('scheduled');
+    now = at(5 * 60); app.fleet.fix('d1', { lat: 0.5, lon: 5 }, now);
+    await d.runTickOnce();
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'offered', driverId: 'd1' });
+  });
+
+  it('recovers expired offers after restart', async () => {
+    const o = await order({ status: 'offered', driverId: 'd1', offerDeadline: at(-1) });
+    const fresh = new Dispatcher({ sql, fleet: new Fleet(() => app.getConfig()), hub: app.hub, eta, now: () => now });
+    await fresh.runTickOnce();
+    expect(await status(o.id)).toBe('manual');
+    expect(await rejections('d1')).toBe(1);
+  });
+
+  it('stale pending goes manual in tick', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 });
+    now = at(60); // d1 sin señal en la fila → queue_confirm que nadie contesta
+    const q = await order({ channel: 'in_person' });
+    const lost = await order(); // p.ej. dispatch que falló después de pasar a pending
+    await d.dispatch(q.id);
+    expect(toOps).toContainEqual({ t: 'queue_confirm', orderId: q.id, driverId: 'd1' });
+    now = at(59); await d.runTickOnce();
+    expect([await status(q.id), await status(lost.id)]).toEqual(['pending', 'pending']);
+    now = at(2); await d.runTickOnce();
+    expect([await status(q.id), await status(lost.id)]).toEqual(['manual', 'manual']);
+    expect(toOps.some(m => m.t === 'order' && m.order.id === q.id && m.order.status === 'manual')).toBe(true);
+    await expect(d.confirmQueue(q.id, 'd1', true)).rejects.toMatchObject({ reason: 'not_pending' }); // respuesta tardía
+    expect(await status(q.id)).toBe('manual');
+  });
+
+  it('positive confirm on a movil no longer eligible drops it from the queue', async () => {
+    movil('d1', { lat: 0.5, lon: 0.5 });
+    now = at(60);
+    const o = await order({ channel: 'in_person' });
+    await d.dispatch(o.id);
+    app.fleet.setPendingOffer('d1', 'otro');
+    await d.confirmQueue(o.id, 'd1', true);
+    expect(app.fleet.queue()).toEqual([]);
+    expect(await status(o.id)).toBe('manual');
+  });
+
+  it('no candidates goes manual', async () => {
+    const o = await order();
+    await d.dispatch(o.id);
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'manual', everManual: true });
+    expect(toOps.some(m => m.t === 'order' && m.order.id === o.id && m.order.status === 'manual')).toBe(true);
+  });
+
+  it('concurrent dispatches never double-offer', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const a = await order(); const b = await order();
+    await Promise.all([d.dispatch(a.id), d.dispatch(a.id), d.dispatch(b.id)]);
+    expect(offersTo('d1')).toHaveLength(1);
+    expect([await status(a.id), await status(b.id)].sort()).toEqual(['manual', 'offered']);
+  });
+
+  it('trip: only the assigned driver; start_route busy, finish free', async () => {
+    movil('d1', { lat: 0.5, lon: 5 }); movil('d2', { lat: 0.1, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id); await d.reply('d1', o.id, true);
+    await d.trip('d2', o.id, 'start_route');
+    expect(await status(o.id)).toBe('assigned');
+    await d.trip('d1', o.id, 'start_route');
+    expect(app.fleet.get('d1')!.state).toBe('busy');
+    await d.trip('d1', o.id, 'pickup');
+    await d.trip('d1', o.id, 'finish');
+    expect(await status(o.id)).toBe('finished');
+    expect(app.fleet.get('d1')!.state).toBe('free');
+    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished' }]);
+  });
+
+  it('cancel with pending offer closes it', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    await d.cancel(o.id, 'cliente desistió', 'op1');
+    expect(await status(o.id)).toBe('cancelled');
+    expect(app.fleet.get('d1')!.pendingOfferOrderId).toBeNull();
+    expect(toDrv).toContainEqual(['d1', { t: 'offer_closed', orderId: o.id, reason: 'cancelled' }]);
+  });
+
+  it('driver offer_reply over the hub reaches the dispatcher', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id);
+    const hub = app.hub as unknown as { handler: (id: string, m: unknown) => Promise<void> };
+    await hub.handler('d1', { t: 'offer_reply', orderId: o.id, accept: true });
+    expect(await status(o.id)).toBe('assigned');
+  });
+});

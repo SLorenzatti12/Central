@@ -1,0 +1,102 @@
+import { useEffect, useState } from 'react';
+import { ApiError, Offline, login, session } from './api';
+import { Admin, type PickRequest } from './Admin';
+import type { LatLon } from '@central/core';
+import { MapView } from './MapView';
+import { OrderForm } from './OrderForm';
+import { Messages } from './Messages';
+import { Orders } from './Orders';
+import { QueueConfirm } from './QueueConfirm';
+import { Sanctions } from './Sanctions';
+import { Shift } from './Shift';
+import { StatusBar } from './StatusBar';
+import { useLive } from './useLive';
+
+function Login({ onDone }: { onDone: () => void }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await login(username, password);
+      onDone();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'invalid_credentials'
+          ? 'Usuario o contraseña incorrectos'
+          : err instanceof Offline
+            ? 'Sin conexión'
+            : 'No se pudo ingresar',
+      );
+    }
+  }
+
+  return (
+    <form className="login" onSubmit={submit}>
+      <h1>Central</h1>
+      <label>Usuario <input value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+      <label>Contraseña <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <button type="submit">Ingresar</button>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  );
+}
+
+function Console() {
+  const { live, status, dispatchLocal } = useLive();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const [picking, setPicking] = useState(false);
+  const [pick, setPick] = useState<LatLon | null>(null);
+  const [point, setPoint] = useState<LatLon | null>(null); // punto elegido en el formulario (mapa, búsqueda o dirección anterior)
+  const [tab, setTab] = useState<'ops' | 'admin'>('ops');
+  const [adminPick, setAdminPick] = useState<((p: LatLon) => boolean) | null>(null);
+  const go = (t: 'ops' | 'admin') => { setTab(t); setPick(null); setPicking(false); setAdminPick(null); };
+  const requestAdminPick: PickRequest = (h) => setAdminPick(() => h);
+  return (
+    <div className="console">
+      {status !== 'online' && (
+        <div className={`banner ${status}`} role="status">{status === 'offline' ? 'Sin conexión — reconectando…' : 'Conectando…'}</div>
+      )}
+      <h1>Central</h1>
+      <main>
+        <div className="map"><MapView live={live} pick={tab === 'ops' ? point : null} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <aside className="panels">
+          {session()?.role === 'admin' && (
+            <nav>
+              <button type="button" aria-pressed={tab === 'ops'} onClick={() => go('ops')}>Operación</button>
+              <button type="button" aria-pressed={tab === 'admin'} onClick={() => go('admin')}>Administración</button>
+            </nav>
+          )}
+          {tab === 'admin' && <Admin onPickRequest={requestAdminPick} />}
+          {/* siempre montado: la alarma, el outbox y los mensajes siguen mientras se administra */}
+          <div hidden={tab !== 'ops'}>
+            <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} onPoint={setPoint} />
+            <Orders live={live} now={now} />
+            <Messages live={live} online={status === 'online'} />
+            <Sanctions live={live} now={now} />
+            <Shift />
+          </div>
+        </aside>
+      </main>
+      <StatusBar live={live} now={now} />
+      <QueueConfirm live={live} dispatchLocal={dispatchLocal} />
+    </div>
+  );
+}
+
+export function App() {
+  const [logged, setLogged] = useState(session() !== null);
+  useEffect(() => {
+    const out = () => setLogged(false);
+    window.addEventListener('central:logout', out);
+    return () => window.removeEventListener('central:logout', out);
+  }, []);
+  if (!logged) return <Login onDone={() => setLogged(true)} />;
+  return <Console />;
+}
