@@ -48,11 +48,11 @@ function server(s: DriverState, m: ToDriver): DriverState {
     case 'trip_state': {
       if (m.status === 'finished') return { ...s, trip: null, free: true, pending: false };
       if (m.status === 'cancelled') return { ...s, trip: null, free: true, pending: false, note: 'La central canceló el viaje' };
-      if (s.trip?.orderId === m.orderId) return { ...s, trip: { ...s.trip, status: m.status }, pending: false };
+      if (s.trip?.orderId === m.orderId) return { ...s, trip: { ...s.trip, status: m.status }, free: false, pending: false };
       const o = s.lastOffer;
       if (o?.orderId === m.orderId) {
         const { orderId, address, pickup, observation, payment, scheduledAt } = o;
-        return { ...s, trip: { orderId, status: m.status, address, pickup, observation, payment, scheduledAt }, pending: false };
+        return { ...s, trip: { orderId, status: m.status, address, pickup, observation, payment, scheduledAt }, free: false, pending: false };
       }
       return s; // pedido desconocido: Conn vuelve a pedir /driver/me
     }

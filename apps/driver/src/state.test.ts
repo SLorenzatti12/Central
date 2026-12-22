@@ -35,15 +35,15 @@ describe('reduce', () => {
   });
 
   it('trip_state assigned arma trip desde lastOffer', () => {
-    const s = srv({ ...srv(INITIAL, offer), pending: true }, { t: 'trip_state', orderId: 'o1', status: 'assigned' });
+    const s = srv({ ...srv(INITIAL, offer), free: true, pending: true }, { t: 'trip_state', orderId: 'o1', status: 'assigned' });
     expect(s.trip).toEqual(trip);
-    expect(s.pending).toBe(false);
+    expect(s).toMatchObject({ free: false, pending: false });
   });
 
   it('trip_state en_route actualiza status y pending', () => {
-    const s = srv({ ...INITIAL, trip, pending: true }, { t: 'trip_state', orderId: 'o1', status: 'en_route' });
+    const s = srv({ ...INITIAL, trip, free: true, pending: true }, { t: 'trip_state', orderId: 'o1', status: 'en_route' });
     expect(s.trip?.status).toBe('en_route');
-    expect(s.pending).toBe(false);
+    expect(s).toMatchObject({ free: false, pending: false });
   });
 
   it('trip_state finished libera al chofer', () => {
