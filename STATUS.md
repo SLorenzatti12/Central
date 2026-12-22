@@ -21,7 +21,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Avance por tarea (cambios locales, todavía sin PR):
   - **Task 1 (core):** commit `ffd4b57`, revisada OK.
   - **Task 2 (server):** commit `fb28f02`, migración 004, revisada OK. Server 131 tests OK.
-  - **Task 3 (consola, columnas):** pendiente.
+  - **Task 3 (consola, columnas):** commit `e4a34d0`, revisada OK. Console 75 tests OK. Falta probar en navegador.
   - **Task 4 (consola, mapa):** pendiente.
 
 ## Decisiones vigentes
@@ -36,4 +36,4 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El resto de los diferidos está en la descripción del PR #2.
 
 ## Próximo paso
-Task 3 (columnas en la consola).
+Task 4 (casita, línea y mapa en otra ventana).
