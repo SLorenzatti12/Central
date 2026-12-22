@@ -112,6 +112,25 @@ Sin conexión: aparece un banner y la consola reconecta sola; un pedido cargado 
 
 El proxy `/api` es sólo de desarrollo (Vite); servirlo en producción es parte de la etapa de puesta en marcha.
 
+## App de choferes
+
+App Expo para los choferes (`apps/driver`, `@central/driver`). Se prueba en el iPhone con Expo Go, contra el servidor de la Mac.
+
+1. Con el servidor andando, en la Mac:
+
+   ```sh
+   corepack pnpm --filter @central/driver start
+   ```
+
+2. Instalar Expo Go desde el App Store y escanear el QR de la terminal con la cámara del iPhone.
+3. El iPhone y la Mac tienen que estar en la misma WiFi.
+4. Si el teléfono no conecta, revisar que el firewall de macOS permita conexiones entrantes a Node en el puerto 3000.
+5. La app toma la URL del servidor de `EXPO_PUBLIC_SERVER_URL` si está definida; si no, usa `http://<host de Expo>:3000`.
+
+Para probar, crear un chofer desde la consola con un usuario admin: Administración → Choferes → completar Usuario, Nombre y Contraseña, marcar los Autos habilitados y tocar "Guardar chofer". Con dos autos habilitados, la app pide elegir cuál usar.
+
+Limitación conocida: los audios grabados en la consola (webm/opus) pueden no reproducirse en iPhone; en Android sí.
+
 ## Tests
 
 ```sh
