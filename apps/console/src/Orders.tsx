@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from './api';
 import type { Live } from './live';
-import { hhmmss, whenLabel } from './time';
+import { movilShort } from './movilStatus';
+import { hhmm, hhmmss, whenLabel } from './time';
 
 type O = Live['orders'][string];
 type Candidates = { candidates: { driverId: string; label: string; etaSec: number | null }[]; degraded: boolean };
@@ -59,35 +60,58 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
     void run(async () => { await api('POST', `/orders/${o.id}/cancel`, { reason: reason.trim().slice(0, 300) }); setPanel(null); });
   };
 
+  const movil = o.driverId ? (live.moviles[o.driverId] ? movilShort(live.moviles[o.driverId]!.label) : 'sin conexión') : '';
   return (
-    <li className={manual ? 'order manual' : 'order'}>
-      <strong>{o.address}</strong>{' '}
-      {manual
-        ? <span>{waitLabel(o.createdAt, now)}</span>
-        : <span>{STATUS[o.status]}{o.driverId ? ` · ${live.moviles[o.driverId]?.label ?? 'móvil sin conexión'}` : ''}{o.scheduledAt ? ` · ${whenLabel(o.scheduledAt, now)}` : ''}</span>}
-      {manual && <button onClick={() => open('assign')}>Asignar</button>}
-      <button onClick={() => open('cancel')}>Cancelar</button>
-      <button onClick={() => open('history')}>Historial</button>
-      {panel === 'assign' && cands && (
-        <div>
-          {cands.degraded && <p>ETA aproximada</p>}
-          {cands.candidates.length === 0 && <p>Sin candidatos</p>}
-          {cands.candidates.map((c) => (
-            <button key={c.driverId} onClick={() => void run(async () => { await api('POST', `/orders/${o.id}/assign`, { driverId: c.driverId }); setPanel(null); })}>
-              {c.label} · {c.etaSec === null ? 'sin ETA' : c.etaSec < 60 ? '<1 min' : `${Math.round(c.etaSec / 60)} min`}
-            </button>
-          ))}
-        </div>
+    <>
+      <tr className={manual ? 'order manual' : 'order'}>
+        <td>{o.scheduledAt ? whenLabel(o.scheduledAt, now) : hhmm(o.createdAt)}</td>
+        <td className="num">{waitLabel(o.createdAt, now)}</td>
+        <td>{o.phone ?? ''}</td>
+        <td><strong>{o.address}</strong></td>
+        <td className="obs" title={o.observation ?? ''}>{o.observation ?? ''}</td>
+        {!manual && <td>{movil}</td>}
+        {!manual && <td>{STATUS[o.status]}</td>}
+        <td className="acts">
+          {manual && <button onClick={() => open('assign')}>Asignar</button>}
+          <button onClick={() => open('cancel')}>Cancelar</button>
+          <button onClick={() => open('history')}>Historial</button>
+        </td>
+      </tr>
+      {(panel || error) && (
+        <tr className="detail"><td colSpan={manual ? 6 : 8}>
+          {panel === 'assign' && cands && (
+            <div>
+              {cands.degraded && <p>ETA aproximada</p>}
+              {cands.candidates.length === 0 && <p>Sin candidatos</p>}
+              {cands.candidates.map((c) => (
+                <button key={c.driverId} onClick={() => void run(async () => { await api('POST', `/orders/${o.id}/assign`, { driverId: c.driverId }); setPanel(null); })}>
+                  {c.label} · {c.etaSec === null ? 'sin ETA' : c.etaSec < 60 ? '<1 min' : `${Math.round(c.etaSec / 60)} min`}
+                </button>
+              ))}
+            </div>
+          )}
+          {panel === 'cancel' && (
+            <div>
+              <label>Motivo <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
+              <button onClick={cancel}>Confirmar cancelación</button>
+            </div>
+          )}
+          {panel === 'history' && <ul>{events.map((e, i) => <li key={i}>{hhmmss(e.at)} {EVENT[e.event.type] ?? e.event.type} ({actor(e.actor)})</li>)}</ul>}
+          {error && <p className="error" role="alert">{error}</p>}
+        </td></tr>
       )}
-      {panel === 'cancel' && (
-        <div>
-          <label>Motivo <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
-          <button onClick={cancel}>Confirmar cancelación</button>
-        </div>
-      )}
-      {panel === 'history' && <ul>{events.map((e, i) => <li key={i}>{hhmmss(e.at)} {EVENT[e.event.type] ?? e.event.type} ({actor(e.actor)})</li>)}</ul>}
-      {error && <p className="error" role="alert">{error}</p>}
-    </li>
+    </>
+  );
+}
+
+function Table({ orders, live, now, manual }: { orders: O[]; live: Live; now: Date; manual: boolean }) {
+  return (
+    <div className="table-wrap">
+      <table className="orders">
+        <thead><tr><th>Hora</th><th>Demora</th><th>Teléfono</th><th>Dirección</th><th title="Observación">Obs.</th>{!manual && <><th>Móvil</th><th>Estado</th></>}<th /></tr></thead>
+        <tbody>{orders.map((o) => <Row key={o.id} o={o} live={live} now={now} manual={manual} />)}</tbody>
+      </table>
+    </div>
   );
 }
 
@@ -106,11 +130,14 @@ export function Orders({ live, now }: { live: Live; now: Date }) {
 
   return (
     <section>
-      <h2 className={alarm ? 'alarma' : undefined}>Despacho manual</h2>
-      {alarm && <button onClick={() => setSilencedUntil(Date.now() + 120_000)}>Silenciar 2 min</button>}
-      <ul>{manual.map((o) => <Row key={o.id} o={o} live={live} now={now} manual />)}</ul>
-      <h2>Activos</h2>
-      <ul>{active.map((o) => <Row key={o.id} o={o} live={live} now={now} manual={false} />)}</ul>
+      <div className="head">
+        <h2 className={alarm ? 'alarma' : undefined}>Despacho manual</h2>
+        <span>Pendientes: {manual.length}</span>
+        {alarm && <button onClick={() => setSilencedUntil(Date.now() + 120_000)}>Silenciar 2 min</button>}
+      </div>
+      <Table orders={manual} live={live} now={now} manual />
+      <div className="head"><h2>Activos</h2><span>Total: {active.length}</span></div>
+      <Table orders={active} live={live} now={now} manual={false} />
     </section>
   );
 }

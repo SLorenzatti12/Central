@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
 import { api } from './api';
 import type { Live } from './live';
-import { movilLook, type MovilLook } from './movilStatus';
+import { movilLook, movilShort, type MovilLook } from './movilStatus';
 
 const FILL: Record<MovilLook, string> = { free: '#facc15', no_signal: '#facc15', busy: '#2563eb', offline: '#ffffff' };
 const ll = (p: LatLon): [number, number] => [p.lat, p.lon];
@@ -34,7 +34,7 @@ export function MapView({ live, onPick, pick }: { live: Live; onPick?: (p: LatLo
               radius={9}
               pathOptions={{ fillColor: FILL[look], fillOpacity: 1, color: sanctioned ? '#dc2626' : look === 'offline' ? '#9ca3af' : '#374151', weight: sanctioned ? 4 : 1 }}
             >
-              <Tooltip>{m.label}</Tooltip>
+              <Tooltip permanent direction="bottom" offset={[0, 8]} className="movil-num">{movilShort(m.label)}</Tooltip>
             </CircleMarker>
             {look === 'no_signal' && <CircleMarker center={pos} radius={3} pathOptions={{ fillColor: '#000', fillOpacity: 1, stroke: false }} interactive={false} />}
           </Fragment>

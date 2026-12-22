@@ -9,6 +9,7 @@ import { Orders } from './Orders';
 import { QueueConfirm } from './QueueConfirm';
 import { Sanctions } from './Sanctions';
 import { Shift } from './Shift';
+import { StatusBar } from './StatusBar';
 import { useLive } from './useLive';
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -83,6 +84,7 @@ function Console() {
           </div>
         </aside>
       </main>
+      <StatusBar live={live} now={now} />
       <QueueConfirm live={live} dispatchLocal={dispatchLocal} />
     </div>
   );
