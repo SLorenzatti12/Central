@@ -85,3 +85,38 @@ describe('App', () => {
     expect(screen.getByText('punto-en-mapa')).toBeInTheDocument();
   });
 });
+
+describe('mapa en otra ventana', () => {
+  it('el botón abre /?mapa en la ventana central-mapa', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'operator' }));
+    render(<App />);
+    await submit();
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir mapa en otra ventana' }));
+    expect(open).toHaveBeenCalledWith('/?mapa', 'central-mapa');
+  });
+
+  it('con ?mapa y sesión muestra sólo el mapa', () => {
+    sessionStorage.setItem('central.token', 't');
+    sessionStorage.setItem('central.role', 'operator');
+    window.history.pushState({}, '', '/?mapa');
+    try {
+      render(<App />);
+      expect(screen.queryByRole('heading', { name: 'Central' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Abrir mapa en otra ventana' })).toBeNull();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
+  it('con ?mapa y sin sesión muestra el login', () => {
+    window.history.pushState({}, '', '/?mapa');
+    try {
+      render(<App />);
+      expect(screen.getByRole('button', { name: 'Ingresar' })).toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+});

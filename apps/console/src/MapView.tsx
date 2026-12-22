@@ -1,12 +1,17 @@
 import type { LatLon } from '@central/core';
+import L from 'leaflet';
 import { Fragment, useEffect, useState } from 'react';
-import { CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
 import { api } from './api';
 import type { Live } from './live';
 import { movilLook, movilShort, type MovilLook } from './movilStatus';
 
 const FILL: Record<MovilLook, string> = { free: '#facc15', no_signal: '#facc15', busy: '#2563eb', offline: '#ffffff' };
 const ll = (p: LatLon): [number, number] => [p.lat, p.lon];
+
+const house = (color: string) =>
+  L.divIcon({ className: 'order-house', iconSize: [22, 22], iconAnchor: [11, 11], html: `<svg viewBox="0 0 24 24" width="22" height="22" fill="${color}" stroke="#fff" stroke-width="1.5"><path d="M12 2 1 12h3v10h6v-6h4v6h6V12h3z"/></svg>` });
+const HOUSE = { manual: house('#16a34a'), other: house('#6b7280') };
 
 function Picker({ onPick }: { onPick: (p: LatLon) => void }) {
   useMapEvents({ click: (e) => onPick({ lat: e.latlng.lat, lon: e.latlng.lng }) });
@@ -40,11 +45,17 @@ export function MapView({ live, onPick, pick }: { live: Live; onPick?: (p: LatLo
           </Fragment>
         );
       })}
-      {Object.values(live.orders).map((o) => (
-        <CircleMarker key={o.id} center={ll(o.pickup)} radius={7} pathOptions={{ fillColor: o.status === 'manual' ? '#16a34a' : '#6b7280', fillOpacity: 1, color: '#fff', weight: 2 }}>
-          <Tooltip>{o.address}</Tooltip>
-        </CircleMarker>
-      ))}
+      {Object.values(live.orders).map((o) => {
+        const from = (o.status === 'assigned' || o.status === 'en_route') && o.driverId ? live.moviles[o.driverId]?.lastFix?.pos : undefined;
+        return (
+          <Fragment key={o.id}>
+            {from && <Polyline positions={[ll(from), ll(o.pickup)]} pathOptions={{ color: '#2563eb', weight: 2, dashArray: '6 6', className: 'movil-line' }} interactive={false} />}
+            <Marker position={ll(o.pickup)} icon={o.status === 'manual' ? HOUSE.manual : HOUSE.other}>
+              <Tooltip permanent direction="bottom" offset={[0, 10]} className="order-address">{o.address}</Tooltip>
+            </Marker>
+          </Fragment>
+        );
+      })}
       {onPick && <Picker onPick={onPick} />}
       {pick && <CircleMarker center={ll(pick)} radius={8} pathOptions={{ fillColor: '#dc2626', fillOpacity: 1, color: '#fff', weight: 2 }} />}
     </MapContainer>

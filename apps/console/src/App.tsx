@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, Offline, login, session } from './api';
 import { Admin, type PickRequest } from './Admin';
 import type { LatLon } from '@central/core';
+import { MapOnly } from './MapOnly';
 import { MapView } from './MapView';
 import { OrderForm } from './OrderForm';
 import { Messages } from './Messages';
@@ -65,7 +66,7 @@ function Console() {
       )}
       <h1>Central</h1>
       <main>
-        <div className="map"><MapView live={live} pick={tab === 'ops' ? point : null} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <div className="map"><button type="button" className="open-map" onClick={() => window.open('/?mapa', 'central-mapa')}>Abrir mapa en otra ventana</button><MapView live={live} pick={tab === 'ops' ? point : null} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
         <aside className="panels">
           {session()?.role === 'admin' && (
             <nav>
@@ -98,5 +99,5 @@ export function App() {
     return () => window.removeEventListener('central:logout', out);
   }, []);
   if (!logged) return <Login onDone={() => setLogged(true)} />;
-  return <Console />;
+  return new URLSearchParams(window.location.search).has('mapa') ? <MapOnly /> : <Console />;
 }
