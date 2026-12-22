@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, Offline, api, errorText, session } from './api';
+import { ApiError, Offline, api, errorText, login, session } from './api';
 
 const reply = (status: number, body: unknown) =>
   vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
@@ -32,6 +32,12 @@ describe('api', () => {
     window.removeEventListener('central:logout', onLogout);
     expect(onLogout).toHaveBeenCalled();
     expect(session()).toBeNull();
+  });
+
+  it('login guarda el usuario en la sesión', async () => {
+    vi.stubGlobal('fetch', reply(200, { token: 'tok', role: 'operator' }));
+    await login('ana', 'x');
+    expect(session()?.username).toBe('ana');
   });
 
   it('fetch rechazado lanza Offline', async () => {

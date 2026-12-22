@@ -20,11 +20,12 @@ export class Offline extends Error {
 
 const TOKEN = 'central.token';
 const ROLE = 'central.role';
+const USER = 'central.user';
 
-export function session(): { token: string; role: string } | null {
+export function session(): { token: string; role: string; username: string } | null {
   const token = sessionStorage.getItem(TOKEN);
   const role = sessionStorage.getItem(ROLE);
-  return token && role ? { token, role } : null;
+  return token && role ? { token, role, username: sessionStorage.getItem(USER) ?? '' } : null;
 }
 
 export function logout(): void {
@@ -32,6 +33,7 @@ export function logout(): void {
   if (s) void fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${s.token}` } }).catch(() => {});
   sessionStorage.removeItem(TOKEN);
   sessionStorage.removeItem(ROLE);
+  sessionStorage.removeItem(USER);
   window.dispatchEvent(new Event('central:logout'));
 }
 
@@ -70,6 +72,7 @@ export async function login(username: string, password: string): Promise<{ role:
   const r = await api<{ token: string; role: 'operator' | 'admin' }>('POST', '/auth/operator/login', { username, password });
   sessionStorage.setItem(TOKEN, r.token);
   sessionStorage.setItem(ROLE, r.role);
+  sessionStorage.setItem(USER, username);
   return { role: r.role };
 }
 
