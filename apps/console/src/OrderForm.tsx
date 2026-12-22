@@ -27,6 +27,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   const [previous, setPrevious] = useState<{ address: string; pickup: LatLon }[]>([]);
   const [msg, setMsg] = useState('');
   const flushing = useRef(false);
+  const noteGen = useRef(0); // invalida respuestas de nota viejas (otro teléfono o formulario ya reseteado)
   const set = (p: Partial<ReturnType<typeof empty>>) => setD((x) => ({ ...x, ...p }));
   const point = pick ?? d.chosen;
   const address = `${d.street.trim()} ${d.number.trim()}`.trim();
@@ -67,7 +68,14 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   async function suggest() {
     const digits = d.phone.replace(/\D/g, '');
     if (digits.length < 6) return;
-    void api<{ note: string | null }>('GET', `/clients/${digits}/note`).then((r) => { const n = r?.note ?? ''; set({ note: n, noteRead: n }); }, () => {});
+    const gen = ++noteGen.current;
+    set({ note: '', noteRead: '' });
+    void api<{ note: string | null }>('GET', `/clients/${digits}/note`).then((r) => {
+      if (gen !== noteGen.current) return;
+      const n = r?.note ?? '';
+      // no pisa lo que el operador ya escribió mientras tanto
+      setD((x) => (x.note === x.noteRead && x.phone.replace(/\D/g, '') === digits ? { ...x, note: n, noteRead: n } : x));
+    }, () => {});
     setPrevious(await api<typeof previous>('GET', `/suggest/phone/${digits}`).catch(() => []));
   }
 
@@ -76,20 +84,23 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
     if (!point || sending) return;
     const digits = d.phone.replace(/\D/g, '');
     const note = d.note.trim();
-    const mk = (i: number): Body => ({
-      id: d.ids[i]!, address, pickup: point, filters: d.filters, payment: d.payment, prepaid: d.prepaid, channel: d.channel,
-      ...(d.priority && { priority: true }),
-      ...([note, d.observation, qty > 1 ? `(móvil ${i + 1} de ${qty})` : ''].filter(Boolean).join(' · ') && { observation: [note, d.observation, qty > 1 ? `(móvil ${i + 1} de ${qty})` : ''].filter(Boolean).join(' · ') }),
-      ...(d.phone && { phone: d.phone }),
-      ...(d.scheduledAt && { scheduledAt: new Date(d.scheduledAt).toISOString() }), // datetime-local es hora local
-    });
     const qty = Math.min(MAX_QTY, Math.max(1, Math.trunc(Number(d.qty)) || 1));
+    const mk = (i: number): Body => {
+      const observation = [note, d.observation, qty > 1 ? `(móvil ${i + 1} de ${qty})` : ''].filter(Boolean).join(' · ');
+      return {
+        id: d.ids[i]!, address, pickup: point, filters: d.filters, payment: d.payment, prepaid: d.prepaid, channel: d.channel,
+        ...(d.priority && { priority: true }),
+        ...(observation && { observation }),
+        ...(d.phone && { phone: d.phone }),
+        ...(d.scheduledAt && { scheduledAt: new Date(d.scheduledAt).toISOString() }), // datetime-local es hora local
+      };
+    };
     const bodies = Array.from({ length: qty }, (_, i) => mk(i));
     setMsg('');
     setSending(true);
     try {
       // offline la nota no se encola: igual viaja en la observación
-      if (online && digits.length >= 6 && note !== d.noteRead) await api('PUT', `/clients/${digits}/note`, { note }).catch(() => {});
+      if (online && digits.length >= 6 && note !== d.noteRead.trim()) await api('PUT', `/clients/${digits}/note`, { note }).catch(() => {});
       for (let i = 0; i < bodies.length; i++) {
         try {
           if (!online) throw new Offline();
@@ -105,6 +116,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
     } finally {
       setSending(false);
     }
+    noteGen.current++;
     setD(empty());
     setResults([]);
     setPrevious([]);
@@ -148,7 +160,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
       </div>
       <div className="row">
         <label><input type="checkbox" checked={d.priority} onChange={(e) => set({ priority: e.target.checked })} /> Prioridad</label>
-        <label>Cantidad de móviles <input type="number" min={1} max={MAX_QTY} value={d.qty} onChange={(e) => set({ qty: e.target.value })} /></label>
+        <label>Cantidad de móviles <input type="number" min={1} max={MAX_QTY} value={d.qty} onChange={(e) => set({ qty: e.target.value })} onBlur={() => set({ qty: String(Math.min(MAX_QTY, Math.max(1, Math.trunc(Number(d.qty)) || 1))) })} /></label>
       </div>
       <label>Programar <input type="datetime-local" value={d.scheduledAt} onChange={(e) => set({ scheduledAt: e.target.value })} /></label>
       <button type="submit" disabled={!address || !point || sending}>Cargar pedido</button>
