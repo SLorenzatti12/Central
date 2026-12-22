@@ -1,7 +1,7 @@
 import type { MessageView } from '@central/core';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
 import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { useDriver } from '../useDriver';
 
@@ -16,7 +16,11 @@ export function Messages({ d, onBack }: { d: Driver; onBack: () => void }) {
   const [playError, setPlayError] = useState<string | null>(null); // id del mensaje que falló
   const [recording, setRecording] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  const held = useRef(false); // el dedo sigue apoyado en el botón
   const [failedUri, setFailedUri] = useState<string | null>(null); // grabación sin enviar
+
+  // Sin esto, con el interruptor de silencio del iPhone no se oye el audio si nunca se grabó.
+  useEffect(() => { void setAudioModeAsync({ playsInSilentMode: true }).catch(() => {}); }, []);
 
   const play = (m: MessageView) => {
     setPlayError(null);
@@ -49,8 +53,10 @@ export function Messages({ d, onBack }: { d: Driver; onBack: () => void }) {
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) { setMicError('Activá el micrófono para enviar audios'); return; }
+      if (!held.current) return;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
+      if (!held.current) return; // soltó mientras se pedía permiso o se preparaba
       recorder.record();
       setRecording(true);
     } catch {
@@ -102,7 +108,7 @@ export function Messages({ d, onBack }: { d: Driver; onBack: () => void }) {
           <Text style={styles.error}>No se envió. Reintentar</Text>
         </Pressable>
       )}
-      <Pressable style={[styles.talk, recording && styles.talking]} onPressIn={() => void start()} onPressOut={() => void stop()}>
+      <Pressable style={[styles.talk, recording && styles.talking]} onPressIn={() => { held.current = true; void start(); }} onPressOut={() => { held.current = false; void stop(); }}>
         <Text style={styles.talkText}>{recording ? 'Grabando… soltá para enviar' : 'Mantener para hablar'}</Text>
       </Pressable>
     </View>
