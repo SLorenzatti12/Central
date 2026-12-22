@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws';
 import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Order, type Sanction, type ToDriver, type ToOperator } from '@central/core';
 import { sessionFromToken } from './auth.js';
 import type { Fleet } from './fleet.js';
+import { insertFix } from './repos/fixes.js';
 import { activeOrders, offeredTo, tripOf } from './repos/orders.js';
 import { activeSanctions } from './repos/sanctions.js';
 
@@ -76,11 +77,16 @@ export class Hub {
     this.send(ws, { t: 'snapshot', moviles: this.fleet.list().map(m => this.view(m)), orders, queue: this.fleet.queue(), sanctions: this.sanctions });
   }
 
-  private async handleDriver(driverId: string, raw: string): Promise<void> {
+  private async handleDriver(driverId: string, vehicleId: string, raw: string): Promise<void> {
     const m = parseDriverMsg(raw);
     if (!m) { this.app.log.warn({ driverId }, 'mensaje de chofer inválido ignorado'); return; }
     const now = this.now();
-    if (m.t === 'fix') this.pushMovil(driverId, this.fleet.fix(driverId, { lat: m.lat, lon: m.lon }, now));
+    if (m.t === 'fix') {
+      this.pushMovil(driverId, this.fleet.fix(driverId, { lat: m.lat, lon: m.lon }, now));
+      // Respaldo de recorridos: un fallo de DB no debe cortar el flujo del chofer.
+      await insertFix(this.app.deps.sql, { driverId, vehicleId, at: now, lat: m.lat, lon: m.lon })
+        .catch(e => this.app.log.error(e, 'no se pudo guardar el fix'));
+    }
     else if (m.t === 'state') this.pushMovil(driverId, this.fleet.setState(driverId, m.state, now));
     if (this.handler) await this.handler(driverId, m);
   }
@@ -125,7 +131,7 @@ export class Hub {
     return {
       onMessage: s => {
         const p = (this.chains.get(id) ?? Promise.resolve())
-          .then(() => this.handleDriver(id, s)).catch(e => { this.app.log.error(e); });
+          .then(() => this.handleDriver(id, auth.vehicleId!, s)).catch(e => { this.app.log.error(e); });
         this.chains.set(id, p);
         return p;
       },

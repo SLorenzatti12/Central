@@ -5,6 +5,7 @@ import type { Channel, Filter, LatLon, Order, Payment } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { Conflict } from '../dispatcher.js';
 import { geocode, inCity } from '../geocode.js';
+import { fixesBetween } from '../repos/fixes.js';
 import { activeSanctions } from '../repos/sanctions.js';
 import { StaleOrder, activeOrders, getOrder, insertOrder, orderEvents, recentAddressesByPhone } from '../repos/orders.js';
 
@@ -97,6 +98,15 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
 
   app.get<{ Params: { id: string } }>('/orders/:id/events', { ...op, schema: { params: idParams } }, async (req, reply) =>
     await exists(req.params.id) ? orderEvents(sql, req.params.id) : reply.code(404).send({ error: 'not_found' }));
+
+  app.get<{ Params: { id: string } }>('/orders/:id/track', { ...op, schema: { params: idParams } }, async (req, reply) => {
+    if (!await exists(req.params.id)) return reply.code(404).send({ error: 'not_found' });
+    const evs = await orderEvents(sql, req.params.id);
+    const acc = evs.filter(e => e.event.type === 'accept').at(-1);
+    if (!acc || acc.event.type !== 'accept') return { driverId: null, points: [] };
+    const end = evs.find(e => e.at >= acc.at && (e.event.type === 'finish' || e.event.type === 'cancel'));
+    return { driverId: acc.event.driverId, points: await fixesBetween(sql, acc.event.driverId, acc.at, end?.at ?? now()) };
+  });
 
   app.get<{ Params: { id: string } }>('/orders/:id/candidates', { ...op, schema: { params: idParams } }, async (req, reply) => {
     const order = await getOrder(sql, req.params.id);
