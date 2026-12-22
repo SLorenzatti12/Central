@@ -51,6 +51,14 @@ describe('orders api', () => {
     expect((await getOrder(sql, id))!.createdByName).toBe('ana');
   });
 
+  it('stores priority, default false', async () => {
+    vi.spyOn(app.dispatcher, 'dispatch').mockResolvedValue();
+    const a = await call('POST', '/orders', { ...base, priority: true });
+    expect(a.json().priority).toBe(true);
+    expect((await getOrder(sql, a.json().id))!.priority).toBe(true);
+    expect((await call('POST', '/orders', base)).json().priority).toBe(false);
+  });
+
   it('pushes a new scheduled order to operators', async () => {
     const spy = vi.spyOn(app.hub, 'toOperators');
     const r = await call('POST', '/orders', { ...base, scheduledAt: '2026-01-01T13:00:00Z' });

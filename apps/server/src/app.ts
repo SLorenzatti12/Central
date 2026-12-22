@@ -5,6 +5,7 @@ import type { DispatchConfig } from '@central/core';
 import { authRoutes } from './routes/auth.js';
 import { adminRoutes } from './routes/admin.js';
 import { orderRoutes } from './routes/orders.js';
+import { clientRoutes } from './routes/clients.js';
 import { sanctionRoutes } from './routes/sanctions.js';
 import { messageRoutes } from './routes/messages.js';
 import { shiftRoutes } from './routes/shift.js';
@@ -43,6 +44,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(authRoutes);
   await app.register(adminRoutes);
   await app.register(orderRoutes);
+  await app.register(clientRoutes);
   await app.register(sanctionRoutes);
   await app.register(messageRoutes);
   await app.register(shiftRoutes);

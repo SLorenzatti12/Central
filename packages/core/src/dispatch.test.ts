@@ -9,7 +9,7 @@ const pos = { lat: -31.4, lon: -62.08 };
 const mkOrder = (p: Partial<Order> = {}): Order => ({
   id: 'o1', status: 'pending', address: 'X 1', pickup: pos,
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'in_person',
-  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null,
+  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false,
   createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const mkMovil = (id: string, p: Partial<Movil> = {}): Movil => ({

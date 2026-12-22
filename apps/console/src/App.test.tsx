@@ -67,11 +67,11 @@ describe('App', () => {
     vi.stubGlobal('fetch', reply(200, { token: 't', role: 'admin' }));
     render(<App />);
     await submit();
-    await userEvent.type(await screen.findByLabelText('Dirección'), 'Mitre 100');
+    await userEvent.type(await screen.findByLabelText('Calle'), 'Mitre 100');
     await userEvent.click(screen.getByRole('button', { name: 'Administración' }));
     expect(screen.getByRole('heading', { name: 'Despacho manual', hidden: true })).toHaveClass('alarma');
     await userEvent.click(screen.getByRole('button', { name: 'Operación' }));
-    expect(screen.getByLabelText('Dirección')).toHaveValue('Mitre 100');
+    expect(screen.getByLabelText('Calle')).toHaveValue('Mitre 100');
     liveBox.orders = {};
   });
 

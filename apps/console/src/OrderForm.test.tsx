@@ -20,7 +20,7 @@ describe('OrderForm', () => {
   it('dirección no encontrada: con un punto marcado se carga igual', async () => {
     apiMock.mockImplementation(async (m: string) => (m === 'GET' ? [] : {}));
     render(<OrderForm {...props} pick={P} />);
-    await userEvent.type(screen.getByLabelText('Dirección'), 'Calle Inventada 1');
+    await userEvent.type(screen.getByLabelText('Calle'), 'Calle Inventada 1');
     await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
@@ -33,7 +33,7 @@ describe('OrderForm', () => {
   it('sin red guarda en outbox y reenvía con el mismo id al volver', async () => {
     apiMock.mockRejectedValueOnce(new Offline()).mockResolvedValue({});
     const { rerender } = render(<OrderForm {...props} pick={P} />);
-    await userEvent.type(screen.getByLabelText('Dirección'), 'Rivadavia 100');
+    await userEvent.type(screen.getByLabelText('Calle'), 'Rivadavia 100');
     await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
     expect(await screen.findByText('Sin conexión: se enviará al volver')).toBeInTheDocument();
     const id = posts()[0]![2].id;
@@ -51,20 +51,21 @@ describe('OrderForm', () => {
     await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
     await userEvent.tab();
     await userEvent.click(await screen.findByRole('button', { name: 'Belgrano 5' }));
-    expect(screen.getByLabelText('Dirección')).toHaveValue('Belgrano 5');
+    expect(screen.getByLabelText('Calle')).toHaveValue('Belgrano');
+    expect(screen.getByLabelText('Número')).toHaveValue('5');
     expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeEnabled();
   });
 
   it('botón deshabilitado sin punto', async () => {
     render(<OrderForm {...props} />);
-    await userEvent.type(screen.getByLabelText('Dirección'), 'Algo 1');
+    await userEvent.type(screen.getByLabelText('Calle'), 'Algo 1');
     expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeDisabled();
   });
 
   it('flush con 502 conserva el pedido y lo reenvía después', async () => {
     apiMock.mockRejectedValueOnce(new Offline()).mockRejectedValueOnce(new ApiError(502, 'http_502')).mockResolvedValue({});
     const { rerender } = render(<OrderForm {...props} pick={P} />);
-    await userEvent.type(screen.getByLabelText('Dirección'), 'Rivadavia 100');
+    await userEvent.type(screen.getByLabelText('Calle'), 'Rivadavia 100');
     await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
     await screen.findByText('Sin conexión: se enviará al volver');
     rerender(<OrderForm {...props} pick={P} online={false} />);
@@ -82,7 +83,7 @@ describe('OrderForm', () => {
   it('flush con outside_city descarta y avisa', async () => {
     apiMock.mockRejectedValueOnce(new Offline()).mockRejectedValueOnce(new ApiError(400, 'outside_city'));
     const { rerender } = render(<OrderForm {...props} pick={P} />);
-    await userEvent.type(screen.getByLabelText('Dirección'), 'Lejos 1');
+    await userEvent.type(screen.getByLabelText('Calle'), 'Lejos 1');
     await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
     await screen.findByText('Sin conexión: se enviará al volver');
     rerender(<OrderForm {...props} pick={P} online={false} />);
@@ -95,12 +96,317 @@ describe('OrderForm', () => {
     let done!: () => void;
     apiMock.mockImplementation((m: string) => (m === 'POST' ? new Promise((r) => { done = () => r({}); }) : Promise.resolve([])));
     render(<OrderForm {...props} pick={P} />);
-    await userEvent.type(screen.getByLabelText('Dirección'), 'Mitre 1');
+    await userEvent.type(screen.getByLabelText('Calle'), 'Mitre 1');
     const b = screen.getByRole('button', { name: 'Cargar pedido' });
     await userEvent.dblClick(b);
     expect(b).toBeDisabled();
     expect(posts()).toHaveLength(1);
     done();
     expect(await screen.findByText('Pedido cargado')).toBeInTheDocument();
+  });
+
+  describe('calle, nota, prioridad y cantidad', () => {
+    const route = (note: string | null = null, extra?: (m: string, p: string) => unknown) =>
+      apiMock.mockImplementation(async (m: string, p: string) => {
+        const x = extra?.(m, p);
+        if (x !== undefined) return x;
+        if (p.endsWith('/note')) return { note: m === 'GET' ? note : null };
+        return m === 'GET' ? [] : {};
+      });
+    const calls = (m: string, prefix: string) => apiMock.mock.calls.filter((c) => c[0] === m && String(c[1]).startsWith(prefix));
+
+    it('arma address con calle y número; Buscar geocodifica ambos', async () => {
+      route();
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.type(screen.getByLabelText('Número'), '100');
+      await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+      expect(apiMock).toHaveBeenCalledWith('GET', '/geocode?q=Mitre%20100');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].address).toBe('Mitre 100');
+    });
+
+    it('calle con número adentro y Número vacío: address sin espacio final', async () => {
+      route();
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Bv. 25 de Mayo 1200');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].address).toBe('Bv. 25 de Mayo 1200');
+    });
+
+    it('nota fija: se lee al salir de Teléfono, va en la observación y se guarda si cambió', async () => {
+      route('Portón verde');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564-123456');
+      await userEvent.tab();
+      expect(await screen.findByDisplayValue('Portón verde')).toBeInTheDocument();
+      expect(calls('GET', '/clients/3564123456/note')).toHaveLength(1);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.type(screen.getByLabelText('Observación'), 'con perro');
+      await userEvent.type(screen.getByLabelText('Nota fija del cliente'), ' y reja');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(calls('PUT', '/clients/3564123456/note')[0]![2]).toEqual({ note: 'Portón verde y reja' });
+      expect(posts()[0]![2].observation).toBe('Portón verde y reja · con perro');
+    });
+
+    it('nota sin cambios no hace PUT; si el PUT falla el pedido se manda igual', async () => {
+      route('Portón verde');
+      const { unmount } = render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await screen.findByDisplayValue('Portón verde');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+      expect(posts()[0]![2].observation).toBe('Portón verde');
+      unmount();
+      apiMock.mockReset();
+      route('x', (m) => { if (m === 'PUT') throw new ApiError(500, 'http_500'); return undefined; });
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.type(screen.getByLabelText('Nota fija del cliente'), 'nueva');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBe('xnueva');
+      expect(calls('PUT', '/clients/3564123456/note')).toHaveLength(1);
+    });
+
+    it('sin teléfono o con menos de 6 dígitos no hay llamadas a /clients', async () => {
+      route();
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.click(screen.getByLabelText('Teléfono'));
+      await userEvent.tab();
+      await userEvent.type(screen.getByLabelText('Teléfono'), '12345');
+      await userEvent.tab();
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.type(screen.getByLabelText('Nota fija del cliente'), 'algo');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(calls('GET', '/clients')).toHaveLength(0);
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
+    it('prioridad marcada manda priority true', async () => {
+      route();
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByLabelText('Prioridad'));
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].priority).toBe(true);
+    });
+
+    it('cantidad 3: tres POST con ids distintos y sufijo de móvil', async () => {
+      route();
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.type(screen.getByLabelText('Observación'), 'obs');
+      await userEvent.clear(screen.getByLabelText('Cantidad de móviles'));
+      await userEvent.type(screen.getByLabelText('Cantidad de móviles'), '3');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(3));
+      expect(new Set(posts().map((c) => c[2].id)).size).toBe(3);
+      expect(posts().map((c) => c[2].observation)).toEqual(['obs · (móvil 1 de 3)', 'obs · (móvil 2 de 3)', 'obs · (móvil 3 de 3)']);
+    });
+
+    it('cantidad 3 sin conexión deja 3 pedidos en la bandeja', async () => {
+      route();
+      render(<OrderForm {...props} pick={P} online={false} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.clear(screen.getByLabelText('Cantidad de móviles'));
+      await userEvent.type(screen.getByLabelText('Cantidad de móviles'), '3');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await screen.findByText('Sin conexión: se enviará al volver');
+      const box = JSON.parse(localStorage.getItem('central.outbox')!);
+      expect(box).toHaveLength(3);
+      expect(new Set(box.map((b: { id: string }) => b.id)).size).toBe(3);
+    });
+
+    const note = () => screen.getByLabelText('Nota fija del cliente');
+    const pending = () => {
+      const rs: ((v: unknown) => void)[] = [];
+      return { rs, extra: (m: string, p: string) => (m === 'GET' && p.endsWith('/note') ? new Promise((r) => { rs.push(r); }) : undefined) };
+    };
+
+    it('nota: la respuesta tardía no pisa lo escrito', async () => {
+      const g = pending();
+      route('x', g.extra);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await userEvent.type(note(), 'mía');
+      g.rs[0]!({ note: 'vieja' });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(note()).toHaveValue('mía');
+    });
+
+    it('nota: la respuesta de A que llega con el teléfono ya cambiado a B se ignora', async () => {
+      const g = pending();
+      route('x', g.extra);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await userEvent.click(screen.getByLabelText('Teléfono'));
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564222222');
+      g.rs[0]!({ note: 'de A' });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(note()).toHaveValue('');
+    });
+
+    it('nota: la respuesta que llega después de cargar el pedido (reset) se ignora', async () => {
+      const g = pending();
+      route('x', g.extra);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      await waitFor(() => expect(screen.getByLabelText('Calle')).toHaveValue(''));
+      g.rs[0]!({ note: 'tardía' });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(note()).toHaveValue('');
+    });
+
+    it('nota de A no viaja ni se guarda para B si se envía con Enter sin salir del teléfono', async () => {
+      route('de A');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await screen.findByDisplayValue('de A');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564222222{enter}');
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBeUndefined();
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
+    it('nota de A no sobrevive si el teléfono se borra', async () => {
+      route('de A');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await screen.findByDisplayValue('de A');
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      expect(note()).toHaveValue('');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBeUndefined();
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
+    it('con teléfono corto la nota escrita va en la observación y no se guarda', async () => {
+      route(null);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '123');
+      await userEvent.type(note(), 'hola');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBe('hola');
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
+    it('volver a salir del teléfono con el mismo número no pisa la nota escrita', async () => {
+      route('x');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await screen.findByDisplayValue('x');
+      await userEvent.type(note(), ' mía');
+      await userEvent.click(screen.getByLabelText('Teléfono'));
+      await userEvent.tab();
+      expect(note()).toHaveValue('x mía');
+      expect(calls('GET', '/clients/3564123456/note')).toHaveLength(1);
+    });
+
+    it('direcciones anteriores que llegan después del reset no reaparecen', async () => {
+      let sug!: (v: unknown) => void;
+      route(null, (m, p) => (m === 'GET' && p.startsWith('/suggest/') ? new Promise((r) => { sug = r; }) : undefined));
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564123456');
+      await userEvent.tab();
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      await waitFor(() => expect(screen.getByLabelText('Calle')).toHaveValue(''));
+      sug([{ address: 'Belgrano 5', pickup: P }]);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByRole('button', { name: 'Belgrano 5' })).toBeNull();
+    });
+
+    it('nota: respuesta de otro teléfono se ignora y un GET fallido deja el campo vacío', async () => {
+      route('de A');
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564111111');
+      await userEvent.tab();
+      await screen.findByDisplayValue('de A');
+      apiMock.mockImplementation(async (m: string, p: string) => {
+        if (p.endsWith('/note')) throw new ApiError(500, 'http_500');
+        return m === 'GET' ? [] : {};
+      });
+      await userEvent.clear(screen.getByLabelText('Teléfono'));
+      await userEvent.type(screen.getByLabelText('Teléfono'), '3564222222');
+      await userEvent.tab();
+      await waitFor(() => expect(calls('GET', '/clients/3564222222/note')).toHaveLength(1));
+      expect(screen.getByLabelText('Nota fija del cliente')).toHaveValue('');
+    });
+
+    it('cantidad 3, falla el POST 2: no resetea y el reintento reusa los mismos ids', async () => {
+      let fail = true;
+      route(null, (m) => {
+        if (m === 'POST' && fail && posts().length === 2) { fail = false; throw new ApiError(500, 'http_500'); }
+        return undefined;
+      });
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.clear(screen.getByLabelText('Cantidad de móviles'));
+      await userEvent.type(screen.getByLabelText('Cantidad de móviles'), '3');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      expect(await screen.findByRole('status')).toHaveTextContent(/^Se cargaron 1 de 3: /);
+      expect(screen.getByLabelText('Calle')).toHaveValue('Mitre');
+      const first = posts().map((c) => c[2].id);
+      expect(first).toHaveLength(2);
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(5));
+      expect(posts().slice(2).map((c) => c[2].id)).toEqual([first[0], first[1], expect.any(String)]);
+      expect(new Set(posts().map((c) => c[2].id)).size).toBe(3);
+    });
+
+    it('cantidad 3, Offline en el POST 2: la bandeja tiene sólo los pedidos 2 y 3', async () => {
+      route(null, (m) => { if (m === 'POST' && posts().length === 2) throw new Offline(); return undefined; });
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.clear(screen.getByLabelText('Cantidad de móviles'));
+      await userEvent.type(screen.getByLabelText('Cantidad de móviles'), '3');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await screen.findByText('Sin conexión: se enviará al volver');
+      const box = JSON.parse(localStorage.getItem('central.outbox')!);
+      const ids = posts().map((c) => c[2].id);
+      expect(box.map((b: { id: string }) => b.id)).toEqual([ids[1], expect.any(String)]);
+      expect(box.map((b: { id: string }) => b.id)).not.toContain(ids[0]);
+      expect(box.map((b: { observation: string }) => b.observation)).toEqual(['(móvil 2 de 3)', '(móvil 3 de 3)']);
+    });
+
+    it('cantidad se acota al salir del campo', async () => {
+      route();
+      render(<OrderForm {...props} />);
+      const q = screen.getByLabelText('Cantidad de móviles');
+      await userEvent.clear(q);
+      await userEvent.tab();
+      expect(q).toHaveValue(1);
+      await userEvent.clear(q);
+      await userEvent.type(q, '9');
+      await userEvent.tab();
+      expect(q).toHaveValue(5);
+    });
   });
 });

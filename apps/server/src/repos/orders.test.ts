@@ -3,7 +3,7 @@ import type { Order } from '@central/core';
 import { createDb } from '../db.js';
 import { migrate } from '../migrate.js';
 import {
-  StaleOrder, activeOrders, dueScheduled, expiredOffers, getOrder, insertOrder, ordersBetween, recentAddressesByPhone, transitionOrder,
+  StaleOrder, activeOrders, dueScheduled, expiredOffers, getOrder, insertOrder, ordersBetween, recentAddressesByPhone, stalePending, transitionOrder,
 } from './orders.js';
 
 const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
@@ -12,7 +12,7 @@ let n = 0;
 const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: ['ac'], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
-  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false,
   createdAt: T0, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 
@@ -21,6 +21,23 @@ beforeEach(async () => { await sql`truncate orders, order_events`; });
 afterAll(async () => { await sql.end(); });
 
 describe('orders repo', () => {
+  it('reads priority; an order inserted without it is false', async () => {
+    const o = mk({ priority: true });
+    await insertOrder(sql, o, 'op1');
+    expect((await getOrder(sql, o.id))!.priority).toBe(true);
+    await sql`insert into orders (id, status, address, pickup_lat, pickup_lon, filters, payment, prepaid, channel, created_at, updated_at)
+      values ('legacy', 'pending', 'x', -31.4, -62.08, '{}', 'cash', false, 'phone', ${T0}, ${T0})`;
+    expect((await getOrder(sql, 'legacy'))!.priority).toBe(false);
+  });
+
+  it('stalePending puts priority first, then oldest', async () => {
+    const older = mk({ createdAt: new Date(T0.getTime() - 2000) });
+    const newerPriority = mk({ createdAt: new Date(T0.getTime() - 1000), priority: true });
+    await insertOrder(sql, older, 'op1');
+    await insertOrder(sql, newerPriority, 'op1');
+    expect((await stalePending(sql, T0)).map(o => o.id)).toEqual([newerPriority.id, older.id]);
+  });
+
   it('stores createdByName, distanceM and startedAt', async () => {
     const o = mk({ createdByName: 'ana' });
     await insertOrder(sql, o, 'op1');

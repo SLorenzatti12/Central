@@ -9,7 +9,7 @@ export interface Order {
   observation: string | null; filters: Filter[]; payment: Payment; prepaid: boolean;
   channel: Channel; phone: string | null; scheduledAt: Date | null;
   driverId: string | null; offerDeadline: Date | null; everManual: boolean;
-  distanceM: number | null; startedAt: Date | null; createdByName: string | null;
+  distanceM: number | null; startedAt: Date | null; createdByName: string | null; priority: boolean;
   createdAt: Date; finishedAt: Date | null; cancelReason: string | null; cancelledAt: Date | null;
 }
 

@@ -67,7 +67,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
         <td>{o.scheduledAt ? whenLabel(o.scheduledAt, now) : hhmm(o.createdAt)}</td>
         <td className="num">{waitLabel(o.createdAt, now)}</td>
         <td>{o.phone ?? ''}</td>
-        <td><strong>{o.address}</strong></td>
+        <td><strong>{o.address}</strong>{o.priority && <span className="prio">PRIORIDAD</span>}</td>
         <td className="obs" title={o.observation ?? ''}>{o.observation ?? ''}</td>
         {!manual && <><td>{movil}</td><td>{km(o.distanceM)}</td><td>{o.startedAt ? hhmm(o.startedAt) : ''}</td></>}
         <td>{o.createdByName ?? ''}</td>
@@ -119,8 +119,8 @@ function Table({ orders, live, now, manual }: { orders: O[]; live: Live; now: Da
 export function Orders({ live, now }: { live: Live; now: Date }) {
   const [silencedUntil, setSilencedUntil] = useState(0);
   const all = Object.values(live.orders);
-  const manual = all.filter((o) => o.status === 'manual').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const active = all.filter((o) => o.status !== 'manual').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const manual = all.filter((o) => o.status === 'manual').sort((a, b) => Number(b.priority) - Number(a.priority) || a.createdAt.localeCompare(b.createdAt));
+  const active = all.filter((o) => o.status !== 'manual').sort((a, b) => Number(b.priority) - Number(a.priority) || a.createdAt.localeCompare(b.createdAt));
   const alarm = manual.length > 0;
 
   useEffect(() => {

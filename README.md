@@ -49,7 +49,7 @@ docker compose up -d             # db (5432), db_test (5433, para tests) y osrm
 
 ## Primer admin y servidor
 
-El servidor lee `DATABASE_URL`, `OSRM_URL`, `AUDIO_DIR` y `PORT` (3000) del entorno; no carga `.env` solo. Exportarlo antes:
+El servidor lee `DATABASE_URL`, `OSRM_URL`, `AUDIO_DIR` y `PORT` (3000) del entorno. `dev` carga `.env` de la raíz solo (`--env-file-if-exists`); para `seed` hay que exportarlo antes:
 
 ```sh
 set -a; source .env; set +a

@@ -11,13 +11,15 @@ const CHANNELS = [['in_person', 'Presencial'], ['whatsapp', 'WhatsApp'], ['phone
 const OUTBOX = 'central.outbox';
 
 type Geo = { label: string; pickup: LatLon };
-type Body = { id: string; address: string; pickup: LatLon; observation?: string; filters: string[]; payment: string; prepaid: boolean; channel: string; phone?: string; scheduledAt?: string };
+type Body = { id: string; address: string; pickup: LatLon; observation?: string; filters: string[]; payment: string; prepaid: boolean; channel: string; phone?: string; scheduledAt?: string; priority?: boolean };
 
 const readOutbox = (): Body[] => JSON.parse(localStorage.getItem(OUTBOX) ?? '[]');
 const writeOutbox = (b: Body[]) => localStorage.setItem(OUTBOX, JSON.stringify(b));
 const errText = errorText;
 
-const empty = () => ({ id: crypto.randomUUID(), phone: '', address: '', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
+const MAX_QTY = 5;
+// un id por posible móvil: reintentar tras un fallo parcial no duplica pedidos
+const empty = () => ({ ids: Array.from({ length: MAX_QTY }, () => crypto.randomUUID()), phone: '', street: '', number: '', note: '', noteRead: '', noteFor: '', priority: false, qty: '1', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
 
 export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }: { pick: LatLon | null; onPickRequest: () => void; onPickClear: () => void; online: boolean; onPoint?: (p: LatLon | null) => void }) {
   const [d, setD] = useState(empty);
@@ -25,8 +27,10 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   const [previous, setPrevious] = useState<{ address: string; pickup: LatLon }[]>([]);
   const [msg, setMsg] = useState('');
   const flushing = useRef(false);
+  const noteGen = useRef(0); // invalida respuestas de nota viejas (otro teléfono o formulario ya reseteado)
   const set = (p: Partial<ReturnType<typeof empty>>) => setD((x) => ({ ...x, ...p }));
   const point = pick ?? d.chosen;
+  const address = `${d.street.trim()} ${d.number.trim()}`.trim();
   const [sending, setSending] = useState(false);
   useEffect(() => onPoint?.(point), [point, onPoint]);
 
@@ -58,36 +62,67 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   }, [online]);
 
   async function search() {
-    setResults(await api<Geo[]>('GET', `/geocode?q=${encodeURIComponent(d.address)}`).catch(() => []));
+    setResults(await api<Geo[]>('GET', `/geocode?q=${encodeURIComponent(address)}`).catch(() => []));
   }
 
   async function suggest() {
     const digits = d.phone.replace(/\D/g, '');
-    if (digits.length >= 6) setPrevious(await api<typeof previous>('GET', `/suggest/phone/${digits}`).catch(() => []));
+    if (digits.length < 6) return;
+    let gen = noteGen.current;
+    if (digits !== d.noteFor) { // mismo número: no recarga ni pisa lo que el operador escribió
+      gen = ++noteGen.current;
+      set({ note: '', noteRead: '', noteFor: digits });
+      void api<{ note: string | null }>('GET', `/clients/${digits}/note`).then((r) => {
+        if (gen !== noteGen.current) return;
+        const n = r?.note ?? '';
+        // no pisa lo que el operador ya escribió mientras tanto
+        setD((x) => (x.note === x.noteRead && x.phone.replace(/\D/g, '') === digits ? { ...x, note: n, noteRead: n } : x));
+      }, () => {});
+    }
+    const prev = await api<typeof previous>('GET', `/suggest/phone/${digits}`).catch(() => []);
+    if (gen === noteGen.current) setPrevious(prev);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!point || sending) return;
-    const body: Body = {
-      id: d.id, address: d.address, pickup: point, filters: d.filters, payment: d.payment, prepaid: d.prepaid, channel: d.channel,
-      ...(d.observation && { observation: d.observation }),
-      ...(d.phone && { phone: d.phone }),
-      ...(d.scheduledAt && { scheduledAt: new Date(d.scheduledAt).toISOString() }), // datetime-local es hora local
+    const digits = d.phone.replace(/\D/g, '');
+    // la nota sólo vale para el teléfono con que se leyó; con teléfono corto no se leyó nada, lo escrito es de este pedido
+    const mine = d.noteFor === digits || digits.length < 6;
+    const note = mine ? d.note.trim() : '';
+    const qty = Math.min(MAX_QTY, Math.max(1, Math.trunc(Number(d.qty)) || 1));
+    const mk = (i: number): Body => {
+      const observation = [note, d.observation, qty > 1 ? `(móvil ${i + 1} de ${qty})` : ''].filter(Boolean).join(' · ');
+      return {
+        id: d.ids[i]!, address, pickup: point, filters: d.filters, payment: d.payment, prepaid: d.prepaid, channel: d.channel,
+        ...(d.priority && { priority: true }),
+        ...(observation && { observation }),
+        ...(d.phone && { phone: d.phone }),
+        ...(d.scheduledAt && { scheduledAt: new Date(d.scheduledAt).toISOString() }), // datetime-local es hora local
+      };
     };
+    const bodies = Array.from({ length: qty }, (_, i) => mk(i));
     setMsg('');
     setSending(true);
     try {
-      if (!online) throw new Offline();
-      await api('POST', '/orders', body);
-      setMsg('Pedido cargado');
-    } catch (err) {
-      if (!(err instanceof Offline)) return setMsg(errText(err));
-      writeOutbox([...readOutbox(), body]);
-      setMsg('Sin conexión: se enviará al volver');
+      // offline la nota no se encola: igual viaja en la observación
+      if (online && digits.length >= 6 && mine && note !== d.noteRead.trim()) await api('PUT', `/clients/${digits}/note`, { note }).catch(() => {});
+      for (let i = 0; i < bodies.length; i++) {
+        try {
+          if (!online) throw new Offline();
+          await api('POST', '/orders', bodies[i]);
+        } catch (err) {
+          if (!(err instanceof Offline)) return setMsg(`Se cargaron ${i} de ${qty}: ${errText(err)}`);
+          writeOutbox([...readOutbox(), ...bodies.slice(i)]);
+          setMsg('Sin conexión: se enviará al volver');
+          break;
+        }
+        setMsg('Pedido cargado');
+      }
     } finally {
       setSending(false);
     }
+    noteGen.current++;
     setD(empty());
     setResults([]);
     setPrevious([]);
@@ -97,24 +132,31 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   return (
     <form className="order-form" onSubmit={submit}>
       <h2>Cargar pedido</h2>
-      <label>Teléfono <input value={d.phone} onChange={(e) => set({ phone: e.target.value })} onBlur={suggest} /></label>
+      <label>Teléfono <input value={d.phone} onChange={(e) => {
+        const phone = e.target.value;
+        if (phone.replace(/\D/g, '') === d.noteFor) return set({ phone });
+        noteGen.current++;
+        set({ phone, note: '', noteRead: '', noteFor: '' });
+      }} onBlur={suggest} /></label>
       {previous.length > 0 && (
         <div>
           <p>Direcciones anteriores</p>
           {previous.map((p, i) => (
-            <button type="button" key={i} onClick={() => { set({ address: p.address, chosen: p.pickup }); onPickClear(); setPrevious([]); }}>{p.address}</button>
+            <button type="button" key={i} onClick={() => { const m = /^(.*\S)\s+(\d+)$/.exec(p.address); set({ street: m ? m[1]! : p.address, number: m ? m[2]! : '', chosen: p.pickup }); onPickClear(); setPrevious([]); }}>{p.address}</button>
           ))}
         </div>
       )}
       <div className="row">
-        <label>Dirección <input value={d.address} onChange={(e) => set({ address: e.target.value, chosen: null })} /></label>
+        <label>Calle <input value={d.street} onChange={(e) => set({ street: e.target.value, chosen: null })} /></label>
+        <label className="num-field">Número <input value={d.number} onChange={(e) => set({ number: e.target.value, chosen: null })} /></label>
         <button type="button" onClick={search}>Buscar</button>
         <button type="button" onClick={onPickRequest}>Marcar en el mapa</button>
       </div>
       {results.map((r, i) => (
-        <button type="button" key={i} onClick={() => { set({ address: r.label, chosen: r.pickup }); onPickClear(); setResults([]); }}>{r.label}</button>
+        <button type="button" key={i} onClick={() => { set({ street: r.label, number: '', chosen: r.pickup }); onPickClear(); setResults([]); }}>{r.label}</button>
       ))}
       {point && <p>Punto marcado</p>}
+      <label>Nota fija del cliente <input value={d.note} maxLength={500} onChange={(e) => set({ note: e.target.value })} /></label>
       <label>Observación <input value={d.observation} onChange={(e) => set({ observation: e.target.value })} /></label>
       <fieldset>
         <legend>Filtros</legend>
@@ -127,8 +169,12 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
       <label><input type="checkbox" checked={d.prepaid} onChange={(e) => set({ prepaid: e.target.checked })} /> Cobrado por adelantado</label>
       <label>Canal <select value={d.channel} onChange={(e) => set({ channel: e.target.value })}>{CHANNELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       </div>
+      <div className="row">
+        <label><input type="checkbox" checked={d.priority} onChange={(e) => set({ priority: e.target.checked })} /> Prioridad</label>
+        <label>Cantidad de móviles <input type="number" min={1} max={MAX_QTY} value={d.qty} onChange={(e) => set({ qty: e.target.value })} onBlur={() => set({ qty: String(Math.min(MAX_QTY, Math.max(1, Math.trunc(Number(d.qty)) || 1))) })} /></label>
+      </div>
       <label>Programar <input type="datetime-local" value={d.scheduledAt} onChange={(e) => set({ scheduledAt: e.target.value })} /></label>
-      <button type="submit" disabled={!d.address || !point || sending}>Cargar pedido</button>
+      <button type="submit" disabled={!address || !point || sending}>Cargar pedido</button>
       {msg && <p role="status">{msg}</p>}
     </form>
   );
