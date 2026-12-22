@@ -46,6 +46,15 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - foco visible en ámbar.
 - Verificado con capturas a 1440 y 1024 px y en la pestaña Administración (sin cambios ahí). Console: 105 tests OK.
 
+## En curso — "Sin candidatos" explicado (rama `SLorenzatti12/sin-candidatos`, encadenada sobre la estética), hecho de forma autónoma
+- Al tocar "Asignar" sin candidatos, la consola dice por qué. Ejemplos:
+  - "Sin candidatos: 2 ocupados, 4 no cumplen los filtros (Transferencia, Aire acondicionado)";
+  - "Sin candidatos: no hay móviles conectados" (cuando la flota está vacía).
+- **Implementación:**
+  - core: `exclusion()` da el primer motivo; `eligible` se apoya en ella sin cambiar su comportamiento;
+  - servidor: `/orders/:id/candidates` devuelve `excluded`.
+- Verificado: core 57, server 139, console 105, typecheck OK. Probado contra el servidor real con el simulador. Revisión independiente aprobada.
+
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
@@ -55,7 +64,6 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 
 ## Pendientes antes de producción
 - GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s.
-- Explicar en la consola por qué un pedido queda "Sin candidatos" (por ejemplo, porque los filtros no coinciden con ningún móvil).
 - La prioridad no cambia a quién se le ofrece el viaje. Si tiene que ganar móviles, es un cambio aparte en el despacho.
 - La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y del Grupo 2.

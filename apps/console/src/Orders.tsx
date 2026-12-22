@@ -12,7 +12,7 @@ type Candidates = { candidates: { driverId: string; label: string; etaSec: numbe
 // [singular, plural]; el orden es el de la explicación
 const WHY: [Exclusion, string, string][] = [
   ['busy', 'ocupado', 'ocupados'], ['disconnected', 'desconectado', 'desconectados'], ['no_signal', 'sin señal', 'sin señal'],
-  ['offering', 'con una oferta pendiente', 'con una oferta pendiente'], ['sanctioned', 'sancionado', 'sancionados'],
+  ['offering', 'con una oferta pendiente', 'con ofertas pendientes'], ['sanctioned', 'sancionado', 'sancionados'],
   ['filters', 'no cumple los filtros', 'no cumplen los filtros'],
 ];
 const FILTER_LABEL = Object.fromEntries(FILTERS) as Record<string, string>;
