@@ -14,12 +14,12 @@ vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), a
 const blob = new Blob(['x']);
 let cancel: ReturnType<typeof vi.fn>;
 let stop: ReturnType<typeof vi.fn>;
-const talk = () => screen.getByRole('button', { name: /Mantener para hablar|Soltá para enviar/ });
+const talk = () => screen.getByRole('button', { name: /Mantener para hablar|Hablar a |Soltá para enviar/ });
 const sent = () => apiMock.mock.calls.filter(([, path]) => String(path).startsWith('/messages/audio'));
 const sentTo = (id: string) => ['POST', `/messages/audio?to=${id}`, undefined, { rawBody: blob, contentType: 'audio/webm' }];
 async function holdAndRelease() {
   fireEvent.pointerDown(talk());
-  await screen.findByRole('button', { name: 'Soltá para enviar' });
+  await screen.findByRole('button', { name: /^Soltá para enviar a / });
   fireEvent.pointerUp(talk());
   await waitFor(() => expect(sent().length).toBeGreaterThan(0));
 }
@@ -184,15 +184,15 @@ describe('Radio', () => {
     expect(sent()).toEqual([sentTo('d2')]);
   });
 
-  it('mientras graba dice Soltá para enviar y sacar el puntero envía', async () => {
+  it('mientras graba dice a quién se envía y sacar el puntero envía', async () => {
     apiMock.mockResolvedValue([call('a', 'd1')]);
     render(<Radio live={liveOf()} now={now} />);
     await screen.findByRole('list');
     fireEvent.pointerDown(talk());
-    expect(await screen.findByRole('button', { name: 'Soltá para enviar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Soltá para enviar a Móvil 12' })).toBeEnabled();
     fireEvent.pointerLeave(talk());
     await waitFor(() => expect(sent()).toEqual([sentTo('d1')]));
-    expect(await screen.findByRole('button', { name: 'Mantener para hablar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Hablar a Móvil 12' })).toBeEnabled();
   });
 
   it('con el teclado también se puede mantener y soltar', async () => {
@@ -200,7 +200,7 @@ describe('Radio', () => {
     render(<Radio live={liveOf()} now={now} />);
     await screen.findByRole('list');
     fireEvent.keyDown(talk(), { key: ' ' });
-    await screen.findByRole('button', { name: 'Soltá para enviar' });
+    await screen.findByRole('button', { name: /^Soltá para enviar a / });
     fireEvent.keyUp(talk(), { key: ' ' });
     await waitFor(() => expect(sent()).toEqual([sentTo('d1')]));
   });
@@ -223,7 +223,7 @@ describe('Radio', () => {
     const { rerender } = render(<Radio live={liveOf()} now={now} />);
     await screen.findByRole('list');
     fireEvent.pointerDown(talk());
-    await screen.findByRole('button', { name: 'Soltá para enviar' });
+    await screen.findByRole('button', { name: /^Soltá para enviar a / });
     rerender(<Radio live={{ ...liveOf(), moviles: {} }} now={now} />);
     expect(talk()).toBeEnabled();
     fireEvent.pointerUp(talk());
@@ -276,5 +276,43 @@ describe('Radio', () => {
     await waitFor(() => expect(rows()).toHaveLength(3));
     await holdAndRelease();
     expect(sent()).toEqual([sentTo('d2')]);
+  });
+
+  it('el botón nombra al destinatario y lo fija al apretar', async () => {
+    apiMock.mockResolvedValue([call('a', 'd1')]);
+    const { rerender } = render(<Radio live={liveOf()} now={now} />);
+    await screen.findByRole('list');
+    expect(talk()).toHaveTextContent('Hablar a Móvil 12');
+    fireEvent.pointerDown(talk());
+    await screen.findByRole('button', { name: 'Soltá para enviar a Móvil 12' });
+    rerender(<Radio live={liveOf([call('b', 'd2', '12:02:00')])} now={now} />);
+    expect(talk()).toHaveTextContent('Soltá para enviar a Móvil 12');
+    fireEvent.pointerUp(talk());
+    expect(await screen.findByRole('button', { name: 'Hablar a Móvil 7' })).toBeEnabled();
+  });
+
+  it.each([
+    ['ya descargada', false],
+    ['todavía descargando', true],
+  ])('una llamada %s no suena mientras se graba ni se envía, y suena después', async (_, downloading) => {
+    let download!: (url: string) => void;
+    if (downloading) blobMock.mockReturnValueOnce(new Promise((r) => { download = r; }));
+    let sendDone!: () => void;
+    apiMock.mockImplementation((method: string) => (method === 'GET' ? Promise.resolve([call('h', 'd1', '12:00:00')]) : new Promise<void>((r) => { sendDone = r; })));
+    const { rerender } = render(<Radio live={liveOf()} now={now} />);
+    await screen.findByRole('list');
+    const incoming = liveOf([call('a', 'd2', '12:02:00')]);
+    if (downloading) rerender(<Radio live={incoming} now={now} />);
+    fireEvent.pointerDown(talk());
+    await screen.findByRole('button', { name: /^Soltá para enviar a / });
+    rerender(<Radio live={incoming} now={now} />);
+    if (downloading) await act(async () => download('blob:a'));
+    await act(async () => {});
+    expect(FakeAudio.last.play).not.toHaveBeenCalled();
+    fireEvent.pointerUp(talk());
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(FakeAudio.last.play).not.toHaveBeenCalled();
+    await act(async () => sendDone());
+    await waitFor(() => expect(FakeAudio.last.played).toEqual(['blob:a']));
   });
 });

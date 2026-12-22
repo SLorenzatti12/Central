@@ -20,6 +20,7 @@ function usePlayer() {
   const queue = useRef<string[]>([]);
   const turn = useRef(0); // invalida descargas y promesas de un audio ya interrumpido
   const busy = useRef(false);
+  const paused = useRef(false);
   const src = useRef<string | null>(null);
 
   function release() {
@@ -59,7 +60,7 @@ function usePlayer() {
   }
   async function next() {
     const url = queue.current[0];
-    if (!url || busy.current) return;
+    if (!url || busy.current || paused.current) return;
     busy.current = true;
     const t = turn.current;
     let blob: string;
@@ -70,6 +71,10 @@ function usePlayer() {
       return;
     }
     if (t !== turn.current) return URL.revokeObjectURL(blob);
+    if (paused.current) { // se apretó Hablar durante la descarga: queda en la cola
+      busy.current = false;
+      return URL.revokeObjectURL(blob);
+    }
     src.current = audio.src = blob;
     audio.onended = () => { if (src.current === blob) advance(); };
     audio.onerror = () => { if (src.current === blob) fail(); };
@@ -82,6 +87,11 @@ function usePlayer() {
     blocked,
     failed,
     resume: start, // sincrónico: el play() tiene que salir del mismo clic
+    /** En pausa no arranca ningún audio nuevo; el que ya suena sigue. */
+    setPaused(on: boolean) {
+      paused.current = on;
+      if (!on) void next();
+    },
     enqueue(url: string) {
       queue.current.push(url);
       void next();
@@ -141,7 +151,7 @@ function useTalk(to: string | null) {
     setPhase('idle');
   }
 
-  return { phase, micOff, failed, press, release };
+  return { phase, micOff, failed, press, release, to: hold.current?.to ?? null };
 }
 
 export function Radio({ live, now, online = true }: { live: Live; now: Date; online?: boolean }) {
@@ -181,6 +191,7 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
   // una llamada posterior a la elección vuelve a mandar al último que llamó
   const selected = picked && (!last || last.at <= picked.at) ? picked.from : (last?.from ?? null);
   const talk = useTalk(selected);
+  useEffect(() => player.setPaused(talk.phase !== 'idle'), [talk.phase]);
   // con el botón apretado no se deshabilita: se perdería el soltar
   const talkOff = talk.phase === 'sending' || (talk.phase === 'idle' && (talk.micOff || !selected || !live.moviles[selected]?.connected));
   const isTalkKey = (key: string) => key === ' ' || key === 'Enter';
@@ -209,7 +220,9 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
         onKeyUp={(e) => { if (isTalkKey(e.key)) void talk.release(); }}
         onBlur={() => void talk.release()}
       >
-        {talk.phase === 'recording' ? 'Soltá para enviar' : 'Mantener para hablar'}
+        {talk.phase === 'recording' && talk.to
+          ? `Soltá para enviar a ${name(talk.to)}`
+          : selected ? `Hablar a ${name(selected)}` : 'Mantener para hablar'}
       </button>
       {talk.failed && <p className="error" role="alert">No se pudo enviar el audio</p>}
       {player.blocked && <button type="button" onClick={player.resume}>Activar sonido</button>}

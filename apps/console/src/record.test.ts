@@ -3,7 +3,11 @@ import { startRecording } from './record';
 
 const stopTrack = vi.fn();
 class FakeRecorder {
+  static last: FakeRecorder;
   static isTypeSupported = () => false;
+  constructor() {
+    FakeRecorder.last = this;
+  }
   state = 'inactive';
   ondataavailable?: (ev: { data: Blob }) => void;
   onstop?: () => void;
@@ -11,6 +15,7 @@ class FakeRecorder {
     this.state = 'recording';
   }
   stop() {
+    if (this.state === 'inactive') throw new Error('InvalidStateError');
     this.state = 'inactive';
     this.ondataavailable?.({ data: new Blob(['abc']) });
     this.onstop?.();
@@ -30,6 +35,12 @@ describe('startRecording', () => {
     expect(type).toBe('audio/webm');
     expect(blob.size).toBe(3);
     expect(stopTrack).toHaveBeenCalled();
+  });
+
+  it('stop entrega el audio si el grabador ya se había detenido solo', async () => {
+    const recording = await startRecording();
+    FakeRecorder.last.stop();
+    expect((await recording.stop()).blob.size).toBe(3);
   });
 
   it('cancel libera el micrófono', async () => {

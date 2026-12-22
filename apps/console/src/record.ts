@@ -18,7 +18,7 @@ export async function startRecording(): Promise<{ stop(): Promise<{ blob: Blob; 
     r.start();
     return {
       stop() {
-        r.stop();
+        if (r.state !== 'inactive') r.stop(); // puede haberse detenido solo (micrófono desenchufado)
         return done;
       },
       cancel() {
