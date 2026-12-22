@@ -9,7 +9,7 @@ type Summary = { finishedAuto: number; finishedManual: number };
 export function StatusBar({ live, now }: { live: Live; now: Date }) {
   const [trips, setTrips] = useState<number | null>(null);
   useEffect(() => {
-    const load = () => api<{ summary: Summary }>('GET', '/shift/summary').then((r) => setTrips(r.summary.finishedAuto + r.summary.finishedManual), () => {});
+    const load = () => api<{ summary: Summary }>('GET', '/shift/summary').then((r) => setTrips(r.summary.finishedAuto + r.summary.finishedManual)).catch(() => {}); // sin datos: queda '—'
     load();
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
