@@ -22,8 +22,10 @@ Que el formulario "Cargar pedido" tenga lo que las operadoras usan hoy en AirTra
    - La nota se suma al principio de la observación del pedido: `"<nota> · <observación>"`. Así se ve en la tabla (Obs.) y en la oferta de la app del chofer, sin tocar la app. **[a confirmar]**
 3. **Prioridad.** Es una casilla "Prioridad" en el formulario.
    - El pedido con prioridad aparece primero en su tabla y lleva una marca visible "PRIORIDAD".
-   - Cuando el tick reintenta pedidos pendientes, despacha primero los prioritarios.
-   - No cambia a quién se le ofrece: sigue siendo el móvil con menor ETA. **[a confirmar]**
+   - El tick procesa primero los pendientes prioritarios.
+     - *Nota de implementación:* hoy el tick no reintenta los pendientes viejos, los pasa a manual. Por eso este orden casi no se nota.
+     - El efecto real de la prioridad es el orden en las tablas y la marca.
+   - No cambia a quién se le ofrece: sigue siendo el móvil con menor ETA. **[a confirmar]** Si la prioridad tiene que ganar móviles antes que otros pedidos, es un cambio aparte en el despacho.
 4. **Cantidad de móviles.** Es un número del 1 al 5, con 1 como valor por defecto.
    - Con N > 1 se crean N pedidos iguales, cada uno con su propio id, y a cada observación se le agrega "(móvil k de N)".
    - Cada pedido se despacha por separado, como cualquier otro.
