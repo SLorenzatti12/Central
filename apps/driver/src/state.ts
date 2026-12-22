@@ -68,9 +68,9 @@ export function reduce(s: DriverState, a: Action): DriverState {
     case 'server':
       return server(s, a.msg);
     case 'me':
-      return { ...s, label: a.label, trip: a.trip, sanctionedUntil: a.sanctionedUntil, free: a.trip ? false : s.free };
+      return { ...s, label: a.label, trip: a.trip, sanctionedUntil: a.sanctionedUntil, free: a.trip ? false : s.free, pending: false };
     case 'conn':
-      return { ...s, conn: a.conn };
+      return { ...s, conn: a.conn, pending: false }; // la respuesta pudo perderse con el socket
     case 'free':
       return { ...s, free: a.free };
     case 'sent':

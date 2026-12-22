@@ -88,4 +88,10 @@ describe('reduce', () => {
     expect(reduce(INITIAL, { t: 'sent' }).pending).toBe(true);
     expect(reduce({ ...INITIAL, note: 'x' }, { t: 'clearNote' }).note).toBeNull();
   });
+
+  it('conn y me liberan pending (la respuesta pudo perderse)', () => {
+    const p = { ...INITIAL, pending: true };
+    expect(reduce(p, { t: 'conn', conn: 'offline' }).pending).toBe(false);
+    expect(reduce(p, { t: 'me', label: 'A', trip: null, sanctionedUntil: null }).pending).toBe(false);
+  });
 });
