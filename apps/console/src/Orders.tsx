@@ -1,11 +1,34 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from './api';
 import type { Live } from './live';
+import type { Exclusion } from '@central/core';
+import { FILTERS } from './OrderForm';
 import { movilShort } from './movilStatus';
 import { hhmm, hhmmss, km, whenLabel } from './time';
 
 type O = Live['orders'][string];
-type Candidates = { candidates: { driverId: string; label: string; etaSec: number | null }[]; degraded: boolean };
+type Candidates = { candidates: { driverId: string; label: string; etaSec: number | null }[]; degraded: boolean; excluded?: Partial<Record<Exclusion, number>> };
+
+// [singular, plural]; el orden es el de la explicación
+const WHY: [Exclusion, string, string][] = [
+  ['busy', 'ocupado', 'ocupados'], ['disconnected', 'desconectado', 'desconectados'], ['no_signal', 'sin señal', 'sin señal'],
+  ['offering', 'con una oferta pendiente', 'con ofertas pendientes'], ['sanctioned', 'sancionado', 'sancionados'],
+  ['filters', 'no cumple los filtros', 'no cumplen los filtros'],
+];
+const FILTER_LABEL = Object.fromEntries(FILTERS) as Record<string, string>;
+
+/** "Sin candidatos: 2 ocupados, 3 no cumplen los filtros (Transferencia)". */
+export function noCandidates(excluded: Candidates['excluded'], filters: string[]): string {
+  const parts = WHY.flatMap(([k, one, many]) => {
+    const n = excluded?.[k] ?? 0;
+    if (!n) return [];
+    const txt = `${n} ${n === 1 ? one : many}`;
+    return [k === 'filters' && filters.length ? `${txt} (${filters.map((f) => FILTER_LABEL[f] ?? f).join(', ')})` : txt];
+  });
+  if (parts.length) return `Sin candidatos: ${parts.join(', ')}`;
+  // la flota sólo lista móviles que se conectaron; vacía = nadie conectado
+  return excluded ? 'Sin candidatos: no hay móviles conectados' : 'Sin candidatos';
+}
 type Ev = { at: string; event: { type: string }; actor: string };
 
 const STATUS: Record<string, string> = { scheduled: 'Programado', pending: 'Pendiente', offered: 'Ofrecido', manual: 'Manual', assigned: 'Asignado', en_route: 'En camino', on_board: 'Con pasajero' };
@@ -83,7 +106,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
           {panel === 'assign' && cands && (
             <div>
               {cands.degraded && <p>ETA aproximada</p>}
-              {cands.candidates.length === 0 && <p>Sin candidatos</p>}
+              {cands.candidates.length === 0 && <p>{noCandidates(cands.excluded, o.filters)}</p>}
               {cands.candidates.map((c) => (
                 <button key={c.driverId} onClick={() => void run(async () => { await api('POST', `/orders/${o.id}/assign`, { driverId: c.driverId }); setPanel(null); })}>
                   {c.label} · {c.etaSec === null ? 'sin ETA' : c.etaSec < 60 ? '<1 min' : `${Math.round(c.etaSec / 60)} min`}

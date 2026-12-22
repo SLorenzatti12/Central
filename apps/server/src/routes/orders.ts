@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { eligible } from '@central/core';
+import { exclusion } from '@central/core';
 import type { Channel, Filter, LatLon, Order, Payment } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { Conflict } from '../dispatcher.js';
@@ -112,12 +112,18 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>('/orders/:id/candidates', { ...op, schema: { params: idParams } }, async (req, reply) => {
     const order = await getOrder(sql, req.params.id);
     if (!order) return reply.code(404).send({ error: 'not_found' });
-    const elig = eligible(order, app.fleet.list(), await activeSanctions(sql, now()), now(), app.getConfig());
+    const sanctions = await activeSanctions(sql, now());
+    const excluded: Record<string, number> = {};
+    const elig = app.fleet.list().filter(m => {
+      const why = exclusion(order, m, sanctions, now(), app.getConfig());
+      if (why) excluded[why] = (excluded[why] ?? 0) + 1;
+      return why === null;
+    });
     const from = elig.flatMap(m => (m.lastFix ? [{ id: m.driverId, pos: m.lastFix.pos }] : []));
     const { etaSec, degraded } = from.length ? await app.deps.eta.etas(from, order.pickup) : { etaSec: new Map<string, number>(), degraded: false };
     const candidates = elig.map(m => ({ driverId: m.driverId, label: app.fleet.label(m.driverId), etaSec: etaSec.get(m.driverId) ?? null }))
       .sort((a, b) => (a.etaSec ?? Infinity) - (b.etaSec ?? Infinity));
-    return { candidates, degraded };
+    return { candidates, degraded, excluded };
   });
 
   app.get('/orders/active', op, async () => activeOrders(sql, now()));

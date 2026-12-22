@@ -156,6 +156,7 @@ describe('orders api', () => {
     expect(r.json().candidates.map((c: { etaSec: number }) => c.etaSec)).toEqual([100, 200, 300]);
     expect(r.json().candidates[0]).toMatchObject({ driverId: 'b', label: 'Auto b' });
     expect(r.json().degraded).toBe(false);
+    expect(r.json().excluded).toEqual({ busy: 1 });
     expect((await call('GET', '/orders/nope/candidates')).statusCode).toBe(404);
     for (const d of ['a', 'b', 'c', 'x']) app.fleet.remove(d);
   });
