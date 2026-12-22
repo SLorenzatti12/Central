@@ -15,7 +15,7 @@ function toOrder(r: Record<string, any>): Order {
     id: r.id, status: r.status, address: r.address, pickup: { lat: r.pickup_lat, lon: r.pickup_lon },
     observation: r.observation, filters: r.filters, payment: r.payment, prepaid: r.prepaid,
     channel: r.channel, phone: r.phone, scheduledAt: r.scheduled_at, driverId: r.driver_id,
-    offerDeadline: r.offer_deadline, everManual: r.ever_manual, createdAt: r.created_at,
+    offerDeadline: r.offer_deadline, everManual: r.ever_manual, distanceM: null, startedAt: null, createdByName: null, createdAt: r.created_at,
     finishedAt: r.finished_at, cancelReason: r.cancel_reason, cancelledAt: r.cancelled_at,
   };
 }

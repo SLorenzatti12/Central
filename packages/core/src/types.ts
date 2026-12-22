@@ -9,12 +9,13 @@ export interface Order {
   observation: string | null; filters: Filter[]; payment: Payment; prepaid: boolean;
   channel: Channel; phone: string | null; scheduledAt: Date | null;
   driverId: string | null; offerDeadline: Date | null; everManual: boolean;
+  distanceM: number | null; startedAt: Date | null; createdByName: string | null;
   createdAt: Date; finishedAt: Date | null; cancelReason: string | null; cancelledAt: Date | null;
 }
 
 export type OrderEvent =
   | { type: 'dispatch' }
-  | { type: 'offer'; driverId: string; deadline: Date }
+  | { type: 'offer'; driverId: string; deadline: Date; distanceM: number | null }
   | { type: 'accept'; driverId: string }
   | { type: 'reject'; driverId: string; reason: 'rejected' | 'timeout' }
   | { type: 'to_manual'; reason: 'no_candidates' | 'queue_declined' }

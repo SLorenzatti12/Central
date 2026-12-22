@@ -57,7 +57,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
         id: b.id ?? randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
         observation: b.observation?.trim() || null, filters: b.filters, payment: b.payment, prepaid: b.prepaid,
         channel: b.channel, phone: b.phone?.replace(/\D/g, '') || null, scheduledAt: future ? sched : null,
-        driverId: null, offerDeadline: null, everManual: false, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
+        driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
       };
       try {
         await insertOrder(sql, order, req.auth!.subjectId);

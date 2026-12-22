@@ -17,7 +17,7 @@ export function applyEvent(order: Order, ev: OrderEvent, now: Date): Order {
       return s === 'scheduled' ? { ...order, status: 'pending' } : bad();
     case 'offer':
       return s === 'pending' || s === 'manual'
-        ? { ...order, status: 'offered', driverId: ev.driverId, offerDeadline: ev.deadline } : bad();
+        ? { ...order, status: 'offered', driverId: ev.driverId, offerDeadline: ev.deadline, distanceM: ev.distanceM } : bad();
     case 'to_manual':
       return s === 'pending' ? { ...order, status: 'manual', everManual: true } : bad();
     case 'accept':
@@ -30,7 +30,7 @@ export function applyEvent(order: Order, ev: OrderEvent, now: Date): Order {
       if (order.driverId !== ev.driverId) return bad('otro chofer');
       return { ...order, status: 'manual', driverId: null, offerDeadline: null, everManual: true };
     case 'start_route':
-      return s === 'assigned' ? { ...order, status: 'en_route' } : bad();
+      return s === 'assigned' ? { ...order, status: 'en_route', startedAt: now } : bad();
     case 'pickup':
       return s === 'en_route' ? { ...order, status: 'on_board' } : bad();
     case 'finish':

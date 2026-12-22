@@ -6,7 +6,7 @@ import { Orders, waitLabel } from './Orders';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const order = (id: string, status: string, createdAt: string, extra = {}) =>
-  ({ id, status, address: `Calle ${id}`, observation: null, filters: [], payment: 'cash', channel: 'phone', scheduledAt: null, driverId: null, offerDeadline: null, createdAt, everManual: false, ...extra }) as never;
+  ({ id, status, address: `Calle ${id}`, observation: null, filters: [], payment: 'cash', channel: 'phone', scheduledAt: null, driverId: null, offerDeadline: null, createdAt, everManual: false, distanceM: null, startedAt: null, createdByName: null, ...extra }) as never;
 const liveOf = (orders: unknown[], moviles = {}): Live => ({ ...EMPTY, moviles, orders: Object.fromEntries((orders as { id: string }[]).map((o) => [o.id, o])) as never });
 const reply = (body: unknown, status = 200) => vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
 

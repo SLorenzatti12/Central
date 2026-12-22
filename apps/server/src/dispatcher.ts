@@ -80,7 +80,7 @@ export class Dispatcher {
 
   private async offer(order: Order, driverId: string, cfg: DispatchConfig, actor: string): Promise<boolean> {
     const deadline = new Date(this.d.now().getTime() + cfg.offerTimeoutSec * 1000);
-    const o = await this.transition(order.id, { type: 'offer', driverId, deadline }, actor);
+    const o = await this.transition(order.id, { type: 'offer', driverId, deadline, distanceM: null }, actor);
     if (!o) return false;
     this.d.fleet.setPendingOffer(driverId, o.id);
     this.d.hub.toDriver(driverId, offerMsg(o));

@@ -6,7 +6,7 @@ const now = new Date('2026-01-01T12:00:00Z');
 const mkOrder = (p: Partial<Order> = {}): Order => ({
   id: 'o1', status: 'pending', address: 'X 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone',
-  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false,
+  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null,
   createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const deadline = new Date(now.getTime() + 60_000);
@@ -16,8 +16,23 @@ describe('applyEvent', () => {
     expect(applyEvent(mkOrder({ status: 'scheduled' }), { type: 'dispatch' }, now).status).toBe('pending');
   });
   it('offer sets driver and deadline', () => {
-    const o = applyEvent(mkOrder(), { type: 'offer', driverId: 'd1', deadline }, now);
+    const o = applyEvent(mkOrder(), { type: 'offer', driverId: 'd1', deadline, distanceM: null }, now);
     expect(o).toMatchObject({ status: 'offered', driverId: 'd1', offerDeadline: deadline });
+  });
+  it('offer copies distanceM and a re-offer after reject replaces it', () => {
+    const o1 = applyEvent(mkOrder(), { type: 'offer', driverId: 'd1', deadline, distanceM: 1250 }, now);
+    expect(o1.distanceM).toBe(1250);
+    const r = applyEvent(o1, { type: 'reject', driverId: 'd1', reason: 'rejected' }, now);
+    const o2 = applyEvent(r, { type: 'offer', driverId: 'd2', deadline, distanceM: 300 }, now);
+    expect(o2.distanceM).toBe(300);
+  });
+  it('start_route sets startedAt; distanceM and startedAt survive pickup and finish', () => {
+    const a = mkOrder({ status: 'assigned', distanceM: 900 });
+    const t = new Date('2026-01-01T12:05:00Z');
+    const en = applyEvent(a, { type: 'start_route' }, t);
+    expect(en.startedAt).toEqual(t);
+    const done = applyEvent(applyEvent(en, { type: 'pickup' }, now), { type: 'finish' }, now);
+    expect(done).toMatchObject({ distanceM: 900, startedAt: t });
   });
   it('accept by offered driver before deadline assigns', () => {
     const o = mkOrder({ status: 'offered', driverId: 'd1', offerDeadline: deadline });
