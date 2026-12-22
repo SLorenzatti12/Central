@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-22 (noche)
+Actualizado: 2026-12-22 (noche, Grupo 3)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -31,7 +31,21 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - **Verificado 2026-12-22, en cada rama antes del merge:**
   - Tests: core 57, server 139, console 105. Typecheck OK.
   - Pruebas en el navegador: carga de pedido, estética a 1440 y 1024 px, y "sin candidatos" con el simulador.
-  - Después de los merges no se volvieron a correr los tests sobre `main`.
+  - Sobre `main` después de los merges: core 57, server 139, console 105, driver 57, simulator 11. Typecheck OK.
+
+## En curso — Grupo 3: panel de radio (rama `SLorenzatti12/paridad-grupo3`)
+- Diseño aprobado: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Plan: `docs/superpowers/plans/2026-12-22-paridad-grupo3-radio.md`.
+- Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
+- Hecho, sólo en la consola:
+  - panel "Radio" arriba del formulario, con el último móvil en grande y las últimas 10 llamadas;
+  - el audio entrante suena solo y en cola, y no suena mientras la operadora graba;
+  - aviso "Activar sonido" si el navegador lo bloquea;
+  - botón "Hablar a Móvil N", de mantener apretado.
+- Verificado 2026-12-22:
+  - console 134 tests, typecheck OK; revisiones por tarea y revisión final con un arreglo, todo aprobado;
+  - en el navegador con el simulador: la llamada aparece y suena, y "Hablar" le llega al móvil; la ventana chica (1024 px) se ve bien.
+- No verificado: "Activar sonido" en un navegador real (Chromium automático no bloquea el sonido), ni la grabación con micrófono real.
+- Estado: PR abierta, falta mergear.
 
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
@@ -52,12 +66,9 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - la prioridad no cambia a qué móvil se ofrece;
   - la cantidad se resuelve como N pedidos;
   - sin conexión, el cambio de la nota no se guarda.
-- **Grupo 3 (radio):**
-  - ¿"Hablar" tiene que ser voz en vivo (push-to-talk, como una radio) o alcanza con los mensajes de audio que ya existen, mostrados como panel de "últimas llamadas"?
-  - ¿Qué cuenta como "llamada" de un móvil: un audio, un botón de "llamar a la central" en la app, o ambos?
 - **Grupo 4 (zonas y tarifa):**
   - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
   - ¿Cómo se calcula el importe: tabla zona→zona, por km, o con un mínimo? ¿Hay tarifa nocturna?
 
 ## Próximo paso
-Con las respuestas de arriba, diseñar el Grupo 3 (radio).
+Mergear el Grupo 3 y probar el panel con micrófono real. Después, con las respuestas del Grupo 4, diseñar zonas y tarifa.
