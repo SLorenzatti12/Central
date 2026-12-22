@@ -1,4 +1,4 @@
-import type { OrderStatus, Payment } from '@central/core';
+import type { MessageView, OrderStatus, Payment } from '@central/core';
 
 const R = 6_371_000;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -36,3 +36,7 @@ export const nextStep = (status: OrderStatus) => STEPS[status] ?? null;
 export const STATUS_LABEL: Partial<Record<OrderStatus, string>> = {
   assigned: 'Asignado', en_route: 'En camino', on_board: 'Con pasajero',
 };
+
+// Los propios van siempre a 'operators' y no cuentan.
+export const unread = (messages: MessageView[], lastSeenAt: string | null): number =>
+  messages.filter((m) => m.to !== 'operators' && (!lastSeenAt || m.at > lastSeenAt)).length;

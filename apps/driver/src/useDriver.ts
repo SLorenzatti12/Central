@@ -87,5 +87,5 @@ export function useDriver(session: Session, onLogout: () => void) {
     onLogout();
   }, [session.token, onLogout]);
 
-  return { s, send, clearNote, setFree, logout, fix, gpsError, base, token: session.token };
+  return { s, dispatch, send, clearNote, setFree, logout, fix, gpsError, base, token: session.token };
 }

@@ -26,7 +26,12 @@
           "locationWhenInUsePermission": "Central usa tu ubicación para asignarte viajes cercanos."
         }
       ],
-      "expo-audio"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Central usa el micrófono para enviar audios a la central."
+        }
+      ]
     ]
   }
 }

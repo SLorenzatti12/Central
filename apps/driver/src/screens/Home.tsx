@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapWeb } from '../MapWeb';
-import { nextStep, paymentLabel, STATUS_LABEL } from '../rules';
+import { nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
+import { Messages } from './Messages';
 import { Offer } from './Offer';
 import type { useDriver } from '../useDriver';
 
@@ -17,6 +18,10 @@ export function Home({ d }: { d: Driver }) {
     return () => clearTimeout(t);
   }, [s.note, clearNote]);
   const [offline, setOffline] = useState(false);
+  const [showMessages, setShowMessages] = useState(false);
+  const [seenAt, setSeenAt] = useState<string | null>(null); // en memoria
+  const lastAt = s.messages.at(-1)?.at ?? null;
+  useEffect(() => { if (showMessages) setSeenAt(lastAt); }, [showMessages, lastAt]);
   const step = s.trip ? nextStep(s.trip.status) : null;
   useEffect(() => setOffline(false), [s.trip?.status]);
   const replaced = s.conn === 'replaced';
@@ -69,9 +74,15 @@ export function Home({ d }: { d: Driver }) {
       >
         <Text style={[styles.stateText, { color: s.free ? '#111' : '#fff' }]}>{s.free ? 'LIBRE' : 'OCUPADO'}</Text>
       </Pressable>
+      <Pressable onPress={() => setShowMessages(true)}>
+        <Text style={styles.link}>
+          Mensajes{unread(s.messages, seenAt) > 0 ? ` (${unread(s.messages, seenAt)})` : ''}
+        </Text>
+      </Pressable>
       <Pressable onPress={d.logout}>
         <Text style={styles.link}>Cerrar sesión</Text>
       </Pressable>
+      {showMessages && <Messages d={d} onBack={() => setShowMessages(false)} />}
       {s.offer && <Offer offer={s.offer} pending={s.pending} send={d.send} />}
     </View>
   );
@@ -97,5 +108,5 @@ const styles = StyleSheet.create({
   state: { margin: 16, borderRadius: 16, paddingVertical: 28, alignItems: 'center' },
   stateText: { fontSize: 28, fontWeight: '800' },
   disabled: { opacity: 0.5 },
-  link: { color: '#1a73e8', textAlign: 'center', fontSize: 16, paddingBottom: 24 },
+  link: { color: '#1a73e8', textAlign: 'center', fontSize: 16, paddingBottom: 16 },
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nextStep, paymentLabel, secondsLeft, shouldSendFix } from './rules';
+import type { MessageView } from '@central/core';
+import { nextStep, paymentLabel, secondsLeft, shouldSendFix, unread } from './rules';
 
 const last = { lat: -31.43, lon: -62.08, at: 1_000_000 };
 
@@ -45,4 +46,22 @@ describe('nextStep', () => {
   it('en camino → pasajero a bordo', () => expect(nextStep('en_route')).toEqual({ step: 'pickup', label: 'Pasajero a bordo' }));
   it('con pasajero → finalizar', () => expect(nextStep('on_board')).toEqual({ step: 'finish', label: 'Finalizar viaje' }));
   it('finalizado → null', () => expect(nextStep('finished')).toBeNull());
+});
+
+describe('unread', () => {
+  const m = (id: string, to: string, at: string): MessageView => ({ id, from: 'x', to, text: 't', audioUrl: null, at });
+  const list = [
+    m('1', 'd1', '2026-01-01T10:00:00Z'),
+    m('2', 'd1', '2026-01-01T11:00:00Z'),
+    m('3', 'operators', '2026-01-01T12:00:00Z'),
+  ];
+  it('sin lastSeenAt cuenta todos los que no van a operators', () => {
+    expect(unread(list, null)).toBe(2);
+  });
+  it('con lastSeenAt cuenta solo los posteriores', () => {
+    expect(unread(list, '2026-01-01T10:00:00Z')).toBe(1);
+  });
+  it('los propios no cuentan', () => {
+    expect(unread([list[2]], null)).toBe(0);
+  });
 });
