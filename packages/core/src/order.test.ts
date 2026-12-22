@@ -6,7 +6,7 @@ const now = new Date('2026-01-01T12:00:00Z');
 const mkOrder = (p: Partial<Order> = {}): Order => ({
   id: 'o1', status: 'pending', address: 'X 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone',
-  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null,
+  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false,
   createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const deadline = new Date(now.getTime() + 60_000);

@@ -23,7 +23,7 @@ const orderBody = {
     pickup: { type: 'object', additionalProperties: false, required: ['lat', 'lon'], properties: { lat: { type: 'number' }, lon: { type: 'number' } } },
     observation: txt(500), filters: { type: 'array', uniqueItems: true, items: { enum: FILTERS } },
     payment: { enum: PAYMENTS }, prepaid: { type: 'boolean' }, channel: { enum: CHANNELS },
-    phone: txt(40), scheduledAt: { type: 'string', format: 'date-time' },
+    phone: txt(40), priority: { type: 'boolean' }, scheduledAt: { type: 'string', format: 'date-time' },
   },
 };
 
@@ -42,7 +42,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
   };
   const exists = async (id: string) => (await getOrder(sql, id)) !== null;
 
-  app.post<{ Body: { id?: string; address: string; pickup: LatLon; observation?: string; filters: Filter[]; payment: Payment; prepaid: boolean; channel: Channel; phone?: string; scheduledAt?: string } }>(
+  app.post<{ Body: { id?: string; address: string; pickup: LatLon; observation?: string; filters: Filter[]; payment: Payment; prepaid: boolean; channel: Channel; phone?: string; priority?: boolean; scheduledAt?: string } }>(
     '/orders', { ...op, schema: { body: orderBody } }, async (req, reply) => {
       const b = req.body; const t = now();
       // Alta idempotente: si la respuesta se perdió y la consola reintenta, no se duplica ni se vuelve a despachar.
@@ -58,7 +58,7 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
         id: b.id ?? randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
         observation: b.observation?.trim() || null, filters: b.filters, payment: b.payment, prepaid: b.prepaid,
         channel: b.channel, phone: b.phone?.replace(/\D/g, '') || null, scheduledAt: future ? sched : null,
-        driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: await operatorUsername(sql, req.auth!.subjectId), createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
+        driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: await operatorUsername(sql, req.auth!.subjectId), priority: b.priority ?? false, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
       };
       try {
         await insertOrder(sql, order, req.auth!.subjectId);
