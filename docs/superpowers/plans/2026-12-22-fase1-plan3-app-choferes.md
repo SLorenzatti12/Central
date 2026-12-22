@@ -24,7 +24,9 @@ Todo contra el servidor del Plan 1, solo en simulación.
   - `Home`, con mapa, estado y viaje;
   - `Offer`;
   - `Messages`.
-- **Servidor:** se suma un solo endpoint, `GET /driver/me`, para recuperar el viaje y la sanción después de reiniciar la app.
+- **Servidor, dos cambios:**
+  - `GET /driver/me`, para recuperar el viaje y la sanción después de reiniciar la app;
+  - guardar todas las posiciones (`fixes`) como respaldo, con rutas para consultar el recorrido de un viaje o de un chofer en un rango.
 
 **Tech Stack:**
 - Expo: el SDK más nuevo que soporte Expo Go del App Store. Se crea con `npx create-expo-app@latest` y se fijan las versiones que instale.
@@ -43,7 +45,8 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - Flujo del viaje: aceptado → en camino → con pasajero → finalizado. Se usan los mensajes `trip` del protocolo, con `step` `start_route`, `pickup` y `finish`.
 - Sin navegación. La app muestra la dirección y el punto en su mapa; no abre Google Maps ni Waze.
 - Indicador claro de conexión y reconexión automática, con backoff de 1 s, 2 s, 4 s… y tope de 10 s (igual que la consola).
-- GPS solo en primer plano, con la pantalla encendida (`expo-keep-awake`) mientras la app está abierta. El GPS en segundo plano robusto es posterior, según §8 del spec.
+- GPS en primer plano. Mientras haya sesión iniciada, la app mantiene el teléfono despierto (`expo-keep-awake`, activado en la raíz de la app), para conocer la posición de los choferes en todo momento. El GPS con la app cerrada o en segundo plano es posterior, según §8 del spec.
+- Todas las posiciones que llegan al servidor se guardan, sin borrado, como respaldo de los recorridos.
 - Desde `@central/core` solo se usa `import type`. La app no importa código de core en tiempo de ejecución.
 - Todos los textos visibles en español. Las formas de pago se muestran con las mismas etiquetas que la consola: `cash` Efectivo, `transfer` Transferencia, `debit` Débito, `qr` QR, `company` Cuenta empresa, `art` ART.
 - La URL del servidor sale de `EXPO_PUBLIC_SERVER_URL` si está definida. Si no, de `http://<host de Expo>:3000`, donde el host se toma de `Constants.expoConfig.hostUri`.
@@ -51,15 +54,15 @@ Todo contra el servidor del Plan 1, solo en simulación.
 
 ## Review Focus
 
-1. **Sin red al tocar Aceptar o Rechazar.** La respuesta no se pierde en silencio. El botón muestra "Sin conexión, reintentá" y la oferta sigue en pantalla. Al reconectar, el servidor reenvía la oferta vigente. Lo prueba Task 4: `send()` devuelve `false` con el socket cerrado.
-2. **App cerrada o reiniciada en medio de un viaje.** Al volver, el viaje reaparece con su dirección y su punto. El token persiste y `GET /driver/me` restaura el viaje. Lo prueban Task 1 (endpoint) y Task 4 (acción `me` del reducer).
+1. **Sin red al tocar Aceptar o Rechazar.** La respuesta no se pierde en silencio. El botón muestra "Sin conexión, reintentá" y la oferta sigue en pantalla. Al reconectar, el servidor reenvía la oferta vigente. Lo prueba Task 5: `send()` devuelve `false` con el socket cerrado.
+2. **App cerrada o reiniciada en medio de un viaje.** Al volver, el viaje reaparece con su dirección y su punto. El token persiste y `GET /driver/me` restaura el viaje. Lo prueban Task 1 (endpoint) y Task 5 (acción `me` del reducer).
 3. **Sesión revocada o abierta en otro teléfono.**
    - El cierre `4401` vuelve al login y borra el token.
    - El cierre `4000 replaced` muestra "Tu sesión se abrió en otro teléfono" y deja de reconectar.
 
-   Lo prueba Task 4.
-4. **La cuenta regresiva llega a 0.** Nunca muestra números negativos. A 0 los botones se deshabilitan y se lee "Oferta vencida" hasta que llegue `offer_closed`. Lo prueba Task 6 con `secondsLeft`.
-5. **Doble toque en Aceptar o en un paso del viaje.** Se envía una sola vez: el botón queda deshabilitado hasta que llegue la respuesta del servidor. Lo prueban Task 6 y Task 7, con la marca `pending` en el estado.
+   Lo prueba Task 5.
+4. **La cuenta regresiva llega a 0.** Nunca muestra números negativos. A 0 los botones se deshabilitan y se lee "Oferta vencida" hasta que llegue `offer_closed`. Lo prueba Task 7 con `secondsLeft`.
+5. **Doble toque en Aceptar o en un paso del viaje.** Se envía una sola vez: el botón queda deshabilitado hasta que llegue la respuesta del servidor. Lo prueban Task 7 y Task 8, con la marca `pending` en el estado.
 
 ---
 
@@ -89,7 +92,55 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests del servidor y `corepack pnpm -r typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(server): GET /driver/me para que la app recupere viaje y sanción`.
 
-### Task 2: Paquete `apps/driver` (Expo) que arma su bundle
+### Task 2: Servidor — guardar todos los recorridos
+
+Pedido del usuario: "necesitamos que se guarden todos los recorridos que se realizan a modo de respaldo por si en algún momento se necesitan".
+
+**Files:**
+- Create: `apps/server/src/migrations/003_fixes.sql`:
+  ```sql
+  create table fixes (
+    id bigserial primary key, driver_id text not null, vehicle_id text not null,
+    at timestamptz not null, lat double precision not null, lon double precision not null
+  );
+  create index fixes_driver_at on fixes(driver_id, at);
+  ```
+- Create: `apps/server/src/repos/fixes.ts` y su test.
+- Modify:
+  - `apps/server/src/hub.ts`: en `handleDriver`, cada `fix` válido se inserta.
+  - `apps/server/src/routes/orders.ts`: ruta del recorrido de un viaje.
+  - `apps/server/src/routes/admin.ts`: ruta de recorridos por chofer y rango.
+- Test: `apps/server/src/routes/tracks.test.ts` (o agregado a los tests existentes de `orders` y `admin`) y `apps/server/src/hub.test.ts`.
+
+**Interfaces:**
+- Consumes: la sesión del chofer en `hub.accept`, que ya tiene `auth.vehicleId`, y `orderEvents()` de `repos/orders.ts`.
+- Produces:
+  - `insertFix(sql, f: { driverId: string; vehicleId: string; at: Date; lat: number; lon: number }): Promise<void>`.
+  - `fixesBetween(sql, driverId: string, from: Date, to: Date): Promise<{ at: string; lat: number; lon: number }[]>`, ordenado por `at` ascendente.
+  - `GET /orders/:id/track` (operador) → `{ driverId: string | null; points: { at, lat, lon }[] }`:
+    - Son los fixes del chofer del pedido entre el evento `accept` y el evento `finish` o `cancel` (o ahora, si el viaje sigue en curso).
+    - Si el pedido nunca tuvo chofer: `{ driverId: null, points: [] }`.
+    - Si el pedido no existe: `404`.
+  - `GET /admin/tracks?driverId=&from=&to=` (admin) → `{ points: [...] }`:
+    - `from` y `to` en ISO, y el rango no puede pasar de 24 h. Si pasa: `400 { error: 'range_too_long' }`.
+    - Fechas inválidas: `400 { error: 'invalid_range' }`.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `hub.test.ts`: un chofer conectado envía dos `fix` y quedan dos filas en `fixes`, con su `driver_id`, su `vehicle_id` y `lat`/`lon` exactos.
+  - `hub.test.ts`: un `fix` fuera de rango (`lat: 200`) no se guarda.
+  - `hub.test.ts`: si `insertFix` falla (simularlo cerrando o rompiendo la consulta), el fix igual actualiza la flota y el error se loguea; no corta el socket.
+  - `/orders/:id/track`: con fixes antes, durante y después del viaje, devuelve solo los del viaje, en orden.
+  - `/orders/:id/track`: un pedido sin chofer devuelve `points: []` y un id inexistente devuelve `404`.
+  - `/admin/tracks`: un rango de 25 h da `400 range_too_long`; un token de operador recibe `403`.
+- [ ] **Step 2: Run** `corepack pnpm --filter @central/server test`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - El insert va después de actualizar la flota, dentro de la misma cadena por chofer. Un error se captura y se loguea (`app.log.error`), nunca se propaga.
+  - No hay borrado ni retención: se guarda todo. Volumen estimado: 25 móviles, 1 fix cada 10 s y 12 h por noche dan unas 108.000 filas por noche, del orden de 10 MB.
+  - El `at` del fix es la hora del servidor al recibirlo (`now()`).
+- [ ] **Step 4: Run** los tests del servidor, del simulador (que también envía fixes) y `corepack pnpm -r typecheck`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(server): guardar todos los recorridos de los choferes`.
+
+### Task 3: Paquete `apps/driver` (Expo) que arma su bundle
 
 **Files:**
 - Create: `apps/driver/` con `create-expo-app` (plantilla en blanco con TypeScript).
@@ -124,7 +175,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
   - `corepack pnpm -r --workspace-concurrency=1 test`: sigue en verde.
 - [ ] **Step 5: Commit** `feat(driver): paquete Expo de la app de choferes`.
 
-### Task 3: Login con elección de auto y sesión persistente
+### Task 4: Login con elección de auto y sesión persistente
 
 **Files:**
 - Create: `apps/driver/src/api.ts`, `src/api.test.ts`, `src/session.ts` y `src/screens/Login.tsx`.
@@ -160,13 +211,13 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests y `typecheck` del paquete. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(driver): login con elección de auto y sesión guardada`.
 
-### Task 4: Estado y conexión en vivo
+### Task 5: Estado y conexión en vivo
 
 **Files:**
 - Create: `apps/driver/src/state.ts`, `src/state.test.ts`, `src/conn.ts` y `src/conn.test.ts`.
 
 **Interfaces:**
-- Consumes: tipos `ToDriver`, `DriverMsg`, `MessageView` y `Trip` de `@central/core`; `api()` de Task 3.
+- Consumes: tipos `ToDriver`, `DriverMsg`, `MessageView` y `Trip` de `@central/core`; `api()` de Task 4.
 - Produces:
   ```ts
   type Offer = Extract<ToDriver, { t: 'offer' }>;
@@ -233,7 +284,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests y `typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(driver): estado del chofer y conexión con reconexión`.
 
-### Task 5: Pantalla principal — conexión, LIBRE/OCUPADO, GPS y mapa
+### Task 6: Pantalla principal — conexión, LIBRE/OCUPADO, GPS y mapa
 
 **Files:**
 - Create:
@@ -244,7 +295,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - Modify: `App.tsx`, para que con sesión muestre `Home`.
 
 **Interfaces:**
-- Consumes: `Conn`, `reduce`, `INITIAL` (Task 4); `loadSession` y `clearSession` (Task 3).
+- Consumes: `Conn`, `reduce`, `INITIAL` (Task 5); `loadSession` y `clearSession` (Task 4).
 - Produces:
   - `shouldSendFix(last: { lat: number; lon: number; at: number } | null, next: { lat: number; lon: number }, now: number): boolean`. Devuelve `true` si no hay anterior, si pasaron 10 s o más, o si se movió 30 m o más (haversine).
   - `useDriver(session: Session, onLogout: () => void): { s: DriverState; send(m: DriverMsg): boolean; setFree(free: boolean): void; logout(): Promise<void>; fix: { lat: number; lon: number } | null; gpsError: string | null; base: string; token: string }`. `send` despacha `sent` cuando devuelve `true`.
@@ -257,7 +308,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - **GPS:** `expo-location`, con permiso en primer plano y `watchPositionAsync` (precisión `High`, `distanceInterval: 10`). Cada lectura pasa por `shouldSendFix` antes de enviar `{ t: 'fix', lat, lon }`. Si el permiso se niega, `gpsError` es `'Activá la ubicación para recibir viajes'` y se muestra en rojo.
-  - **Pantalla encendida:** `useKeepAwake()` en `Home`.
+  - **Teléfono despierto:** `useKeepAwake()` en el componente raíz mientras haya sesión, en todas las pantallas (Home, Oferta, Mensajes). Sin sesión, en el login, el teléfono puede apagar la pantalla normalmente.
   - **Barra de conexión** arriba, siempre visible:
     - verde "Conectado";
     - gris "Conectando…";
@@ -273,7 +324,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests y `typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(driver): pantalla principal con conexión, LIBRE/OCUPADO, GPS y mapa`.
 
-### Task 6: Oferta con cuenta regresiva y alerta
+### Task 7: Oferta con cuenta regresiva y alerta
 
 **Files:**
 - Modify: `apps/driver/src/rules.ts` y `src/rules.test.ts`.
@@ -306,7 +357,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests y `typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(driver): pantalla de oferta con cuenta regresiva y alerta`.
 
-### Task 7: Flujo del viaje
+### Task 8: Flujo del viaje
 
 **Files:**
 - Modify: `apps/driver/src/rules.ts` y `src/rules.test.ts`; `src/screens/Home.tsx`.
@@ -327,14 +378,14 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests y `typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(driver): flujo del viaje`.
 
-### Task 8: Mensajes y audios
+### Task 9: Mensajes y audios
 
 **Files:**
 - Create: `apps/driver/src/screens/Messages.tsx`.
 - Modify: `rules.ts` y su test; `Home.tsx`, que suma un botón "Mensajes" con contador de no leídos.
 
 **Interfaces:**
-- Consumes: `s.messages` (Task 4) y los endpoints existentes `GET /audio/:id` (con `Bearer`; el `audioUrl` del mensaje ya trae la ruta) y `POST /messages/audio?to=operators` (body binario con `content-type audio/*`).
+- Consumes: `s.messages` (Task 5) y los endpoints existentes `GET /audio/:id` (con `Bearer`; el `audioUrl` del mensaje ya trae la ruta) y `POST /messages/audio?to=operators` (body binario con `content-type audio/*`).
 - Produces: `unread(messages: MessageView[], lastSeenAt: string | null): number`, que cuenta los mensajes con `at > lastSeenAt` y `to !== 'operators'`. Los propios van siempre a `operators`.
 
 - [ ] **Step 1: Write the failing tests** para `unread`:
@@ -350,7 +401,7 @@ Todo contra el servidor del Plan 1, solo en simulación.
 - [ ] **Step 4: Run** los tests y `typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(driver): mensajes y audios`.
 
-### Task 9: README y prueba en el iPhone
+### Task 10: README y prueba en el iPhone
 
 **Files:**
 - Modify: `README.md`. Agregar una sección "App de choferes" con:
