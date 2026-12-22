@@ -49,7 +49,7 @@ export function MapView({ live, onPick, pick }: { live: Live; onPick?: (p: LatLo
         const from = (o.status === 'assigned' || o.status === 'en_route') && o.driverId ? live.moviles[o.driverId]?.lastFix?.pos : undefined;
         return (
           <Fragment key={o.id}>
-            {from && <Polyline positions={[ll(from), ll(o.pickup)]} pathOptions={{ color: '#2563eb', weight: 2, dashArray: '6 6', className: 'movil-line' }} interactive={false} />}
+            {from && <Polyline positions={[ll(from), ll(o.pickup)]} className="movil-line" pathOptions={{ color: '#2563eb', weight: 2, dashArray: '6 6' }} interactive={false} />}
             <Marker position={ll(o.pickup)} icon={o.status === 'manual' ? HOUSE.manual : HOUSE.other}>
               <Tooltip permanent direction="bottom" offset={[0, 10]} className="order-address">{o.address}</Tooltip>
             </Marker>

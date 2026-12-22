@@ -11,7 +11,7 @@ vi.mock('react-leaflet', () => ({
   CircleMarker: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Tooltip: ({ children }: { children: React.ReactNode }) => <span className="leaflet-tooltip">{children}</span>,
   useMapEvents: () => null,
-  Polyline: ({ pathOptions }: { pathOptions: { className: string } }) => <i className={pathOptions.className} />,
+  Polyline: ({ className }: { className: string }) => <i className={className} />,
   Marker: ({ icon, children }: { icon: { options: { className: string; html: string } }; children?: React.ReactNode }) => (
     <div className={icon.options.className}><b dangerouslySetInnerHTML={{ __html: icon.options.html }} />{children}</div>
   ),
