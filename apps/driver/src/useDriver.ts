@@ -40,25 +40,32 @@ export function useDriver(session: Session, onLogout: () => void) {
 
   useEffect(() => {
     let sub: Location.LocationSubscription | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
     let cancelled = false;
     (async () => {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (cancelled) return;
       if (perm.status !== 'granted') { setGpsError('Activá la ubicación para recibir viajes'); return; }
       setGpsError(null);
+      const push = (p: Fix) => {
+        const now = Date.now();
+        if (!shouldSendFix(lastSent.current, p, now)) return;
+        if (conn.current?.send({ t: 'fix', ...p })) lastSent.current = { ...p, at: now };
+      };
       const w = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, distanceInterval: 10 },
         (loc) => {
           const p = { lat: loc.coords.latitude, lon: loc.coords.longitude };
           setFix(p);
-          const now = Date.now();
-          if (!shouldSendFix(lastSent.current, p, now)) return;
-          if (conn.current?.send({ t: 'fix', ...p })) lastSent.current = { ...p, at: now };
+          push(p);
         },
       );
-      if (cancelled) w.remove(); else sub = w;
+      // Parado, el SO no emite lecturas; el servidor da "sin señal" a los 45 s sin fix, así que se reenvía el último punto.
+      if (cancelled) { w.remove(); return; }
+      sub = w;
+      timer = setInterval(() => { if (live.current.fix) push(live.current.fix); }, 10_000);
     })().catch(() => setGpsError('Activá la ubicación para recibir viajes'));
-    return () => { cancelled = true; sub?.remove(); };
+    return () => { cancelled = true; sub?.remove(); if (timer) clearInterval(timer); };
   }, []);
 
   const send = useCallback((m: DriverMsg): boolean => {

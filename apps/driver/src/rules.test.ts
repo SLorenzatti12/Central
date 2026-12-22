@@ -16,4 +16,9 @@ describe('shouldSendFix', () => {
   it('11 s y 0 m: sí', () => {
     expect(shouldSendFix(last, { lat: last.lat, lon: last.lon }, last.at + 11_000)).toBe(true);
   });
+  it('reenvía el mismo punto parado: no a los 9 s, sí a los 10 s', () => {
+    const same = { lat: last.lat, lon: last.lon };
+    expect(shouldSendFix(last, same, last.at + 9_000)).toBe(false);
+    expect(shouldSendFix(last, same, last.at + 10_000)).toBe(true);
+  });
 });
