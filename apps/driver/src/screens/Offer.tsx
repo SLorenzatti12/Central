@@ -19,7 +19,7 @@ export function Offer({ offer, pending, send }: { offer: OfferMsg; pending: bool
 
   // Alerta al llegar y cada 5 s; se corta al responder, al cerrarse la oferta o al cambiar de oferta.
   useEffect(() => {
-    if (pending) return;
+    if (pending) { player.pause(); return; } // el player sigue vivo acá; en el cleanup puede estar ya liberado
     const alert = () => {
       Vibration.vibrate([0, 500, 300, 500]);
       player.seekTo(0);
@@ -27,7 +27,7 @@ export function Offer({ offer, pending, send }: { offer: OfferMsg; pending: bool
     };
     alert();
     const t = setInterval(alert, 5000);
-    return () => { clearInterval(t); Vibration.cancel(); player.pause(); };
+    return () => { clearInterval(t); Vibration.cancel(); };
   }, [offer.orderId, pending, player]);
 
   useEffect(() => setOffline(false), [offer.orderId]);
