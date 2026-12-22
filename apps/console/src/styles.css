@@ -80,6 +80,7 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .radio-last { display: flex; align-items: baseline; gap: 10px; padding: 4px 10px; border: 2px solid var(--ambar); border-radius: 4px; color: var(--asfalto); }
 .radio-last strong { font-size: 1.8rem; }
 .radio-last small { color: var(--tenue); font-variant-numeric: tabular-nums; }
+.radio-talk { width: 100%; margin-bottom: 6px; padding: 8px; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
 .panels ul.radio-list { max-height: 5.5rem; overflow-y: auto; margin: 0; font-variant-numeric: tabular-nums; }
 .radio-list button { display: flex; gap: 10px; width: 100%; border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; text-align: left; }
 .radio-list button[aria-pressed='true'] { background: var(--fondo); font-weight: 700; }

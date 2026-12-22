@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { MessageView } from '@central/core';
 import { api, audioBlobUrl } from './api';
 import type { Live } from './live';
+import { canRecord, startRecording } from './record';
 import { hhmm } from './time';
 
 const isCall = (m: MessageView): m is MessageView & { audioUrl: string } => m.to === 'operators' && m.audioUrl !== null;
@@ -44,7 +45,11 @@ function usePlayer() {
   function start() {
     const t = turn.current;
     audio.play().then(
-      () => { if (t === turn.current) setBlocked(false); },
+      () => {
+        if (t !== turn.current) return;
+        setBlocked(false);
+        setFailed(false);
+      },
       (e: unknown) => {
         if (t !== turn.current) return;
         if (e instanceof DOMException && e.name === 'NotAllowedError') setBlocked(true); // la cola espera a "Activar sonido"
@@ -82,7 +87,7 @@ function usePlayer() {
       void next();
     },
     playNow(url: string) {
-      const waiting = busy.current && !blocked ? queue.current.slice(1) : queue.current; // la interrumpida no vuelve a sonar sola
+      const waiting = src.current && !blocked ? queue.current.slice(1) : queue.current; // la interrumpida no vuelve a sonar sola; la que aún se descarga, sí
       stop();
       setBlocked(false);
       setFailed(false);
@@ -92,10 +97,57 @@ function usePlayer() {
   };
 }
 
+type Hold = { to: string; recording?: Awaited<ReturnType<typeof startRecording>> };
+
+/** Mantener apretado: graba, y al soltar manda al destinatario que había al apretar. */
+function useTalk(to: string | null) {
+  const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'sending'>('idle');
+  const [micOff, setMicOff] = useState(!canRecord());
+  const [failed, setFailed] = useState(false);
+  const hold = useRef<Hold | null>(null);
+
+  useEffect(() => () => { hold.current?.recording?.cancel(); hold.current = null; }, []);
+
+  async function press() {
+    if (!to || hold.current || phase === 'sending') return;
+    const h: Hold = { to };
+    hold.current = h;
+    setFailed(false);
+    setPhase('starting');
+    try {
+      const recording = await startRecording();
+      if (hold.current !== h) return recording.cancel(); // se soltó antes de que arrancara el micrófono
+      h.recording = recording;
+      setPhase('recording');
+    } catch {
+      hold.current = null;
+      setMicOff(true);
+      setPhase('idle');
+    }
+  }
+
+  async function release() {
+    const h = hold.current;
+    if (!h) return;
+    hold.current = null;
+    if (!h.recording) return setPhase('idle');
+    setPhase('sending');
+    try {
+      const { blob, type } = await h.recording.stop();
+      await api('POST', `/messages/audio?to=${encodeURIComponent(h.to)}`, undefined, { rawBody: blob, contentType: type });
+    } catch {
+      setFailed(true);
+    }
+    setPhase('idle');
+  }
+
+  return { phase, micOff, failed, press, release };
+}
+
 export function Radio({ live, now, online = true }: { live: Live; now: Date; online?: boolean }) {
   const [history, setHistory] = useState<MessageView[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ from: string; at: string } | null>(null); // at: la llamada más nueva al elegir
   const seen = useRef<Set<string>>(undefined as never);
   seen.current ??= new Set(live.messages.map((m) => m.id));
   const player = usePlayer();
@@ -117,7 +169,6 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
     for (const m of live.messages.filter(isCall)) {
       if (seen.current.has(m.id)) continue;
       seen.current.add(m.id);
-      setPicked(m.from);
       player.enqueue(m.audioUrl);
     }
   }, [live.messages]);
@@ -127,7 +178,12 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 10);
   const last = calls[0];
-  const selected = picked ?? last?.from ?? null;
+  // una llamada posterior a la elección vuelve a mandar al último que llamó
+  const selected = picked && (!last || last.at <= picked.at) ? picked.from : (last?.from ?? null);
+  const talk = useTalk(selected);
+  // con el botón apretado no se deshabilita: se perdería el soltar
+  const talkOff = talk.phase === 'sending' || (talk.phase === 'idle' && (talk.micOff || !selected || !live.moviles[selected]?.connected));
+  const isTalkKey = (key: string) => key === ' ' || key === 'Enter';
   const name = (driverId: string) => {
     const label = live.moviles[driverId]?.label;
     return label ? `Móvil ${label}` : 'Móvil';
@@ -141,6 +197,21 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
       ) : (
         !historyFailed && <p role="status">{history ? 'Sin llamadas' : 'Cargando…'}</p>
       )}
+      <button
+        type="button"
+        className="radio-talk"
+        disabled={talkOff}
+        title={talk.micOff ? 'Micrófono no disponible' : undefined}
+        onPointerDown={(e) => { if (!e.button) void talk.press(); /* sólo el botón principal */ }}
+        onPointerUp={() => void talk.release()}
+        onPointerLeave={() => void talk.release()}
+        onKeyDown={(e) => { if (isTalkKey(e.key)) { e.preventDefault(); if (!e.repeat) void talk.press(); } }}
+        onKeyUp={(e) => { if (isTalkKey(e.key)) void talk.release(); }}
+        onBlur={() => void talk.release()}
+      >
+        {talk.phase === 'recording' ? 'Soltá para enviar' : 'Mantener para hablar'}
+      </button>
+      {talk.failed && <p className="error" role="alert">No se pudo enviar el audio</p>}
       {player.blocked && <button type="button" onClick={player.resume}>Activar sonido</button>}
       {historyFailed && <p className="error" role="alert">No se pudieron cargar las llamadas</p>}
       {player.failed && <p className="error" role="alert">No se pudo reproducir el audio</p>}
@@ -148,7 +219,7 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
         <ul className="radio-list">
           {calls.map((m) => (
             <li key={m.id}>
-              <button type="button" aria-pressed={m.from === selected} onClick={() => { setPicked(m.from); player.playNow(m.audioUrl); }}>
+              <button type="button" aria-pressed={m.from === selected} onClick={() => { setPicked({ from: m.from, at: last.at }); player.playNow(m.audioUrl); }}>
                 <span>{hhmm(m.at)}</span> <span>{name(m.from)}</span> <span aria-hidden="true">▶</span>
               </button>
             </li>
