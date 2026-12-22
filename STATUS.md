@@ -21,19 +21,26 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Avance por tarea (cambios locales, todavía sin PR):
   - **Task 1 (core):** commit `ffd4b57`, revisada OK.
   - **Task 2 (server):** commit `fb28f02`, migración 004, revisada OK. Server 131 tests OK.
-  - **Task 3 (consola, columnas):** commit `e4a34d0`, revisada OK. Console 75 tests OK. Falta probar en navegador.
-  - **Task 4 (consola, mapa):** pendiente.
+  - **Task 3 (consola, columnas):** commit `e4a34d0`, revisada OK.
+  - **Task 4 (consola, mapa):** commit `2aa8efd`, revisada OK.
+  - Revisión final + arreglos (`6980fd3`, aviso de conexión en el mapa aparte) y fix de la clase de la línea.
+  - Verificado 2026-12-22: core 56, server 132 (con OSRM real), console 84, simulator 11, driver 57; typecheck OK.
+  - Probado en navegador (Chromium, 1440 y 1024 px) con simulador: casita con dirección, línea punteada, Distancia/Salida/Operador, "Operadora: admin", ventana `?mapa` hereda la sesión y sin sesión muestra el login.
+  - Sin PR todavía.
 
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
+- En simulación, los pedidos del simulador muestran "admin" como operador (el simulador entra como admin).
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
 - GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s.
 - Explicar en la consola por qué un pedido queda "Sin candidatos" (por ejemplo, porque los filtros no coinciden con ningún móvil).
+- El script raíz `pnpm test` falla si no hay `pnpm` global (usa `pnpm` sin corepack); correr por paquete.
+- El servidor no carga `.env`: exportar `OSRM_URL` antes de `dev` (si no, la distancia queda vacía).
 - El resto de los diferidos está en la descripción del PR #2.
 
 ## Próximo paso
-Task 4 (casita, línea y mapa en otra ventana).
+PR del Grupo 1 a `main` (a confirmar) y después diseño del Grupo 2 (carga de pedido).
