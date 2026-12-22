@@ -19,8 +19,8 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Diseño: `docs/superpowers/specs/2026-12-22-paridad-grupo1-mapa-tablas-design.md`.
 - Plan: `docs/superpowers/plans/2026-12-22-paridad-grupo1-mapa-tablas.md`.
 - Avance por tarea (cambios locales, todavía sin PR):
-  - **Task 1 (core):** commit `ffd4b57`. Typecheck y tests de core, server y console OK. Falta la revisión.
-  - **Task 2 (server):** pendiente.
+  - **Task 1 (core):** commit `ffd4b57`, revisada OK.
+  - **Task 2 (server):** commit `fb28f02`, migración 004, revisada OK. Server 131 tests OK.
   - **Task 3 (consola, columnas):** pendiente.
   - **Task 4 (consola, mapa):** pendiente.
 
@@ -36,4 +36,4 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El resto de los diferidos está en la descripción del PR #2.
 
 ## Próximo paso
-Revisar Task 1 y seguir con Task 2.
+Task 3 (columnas en la consola).
