@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { eligible, hasSignal, matchesFilters } from './eligibility.js';
+import { eligible, exclusion, hasSignal, matchesFilters } from './eligibility.js';
 import { DEFAULT_CONFIG } from './types.js';
 import type { Movil, Order, Sanction } from './types.js';
 
@@ -59,5 +59,21 @@ describe('eligible', () => {
     const o = mkOrder({ filters: ['trunk'] });
     expect(eligible(o, [mkMovil()], [], now, cfg)).toEqual([]);
     expect(eligible(o, [mkMovil({ vehicleAttrs: ['trunk'] })], [], now, cfg)).toHaveLength(1);
+  });
+});
+
+describe('exclusion', () => {
+  it('dice por qué un móvil no es candidato, o null si lo es', () => {
+    const o = mkOrder({ filters: ['trunk'] });
+    const s: Sanction = { id: 's', driverId: 'd1', from: ago(10), until: new Date(now.getTime() + 10_000), kind: 'manual', reason: 'x', createdBy: 'op', liftedAt: null };
+    expect(exclusion(mkOrder(), mkMovil(), [], now, cfg)).toBeNull();
+    expect(exclusion(o, mkMovil({ state: 'busy' }), [], now, cfg)).toBe('busy');
+    expect(exclusion(o, mkMovil({ connected: false }), [], now, cfg)).toBe('disconnected');
+    expect(exclusion(o, mkMovil({ lastFix: { at: ago(60), pos } }), [], now, cfg)).toBe('no_signal');
+    expect(exclusion(o, mkMovil({ lastFix: { at: ago(60), pos } }), [], now, cfg, { ignoreSignal: true })).toBe('filters');
+    expect(exclusion(o, mkMovil({ pendingOfferOrderId: 'o9' }), [], now, cfg)).toBe('offering');
+    expect(exclusion(o, mkMovil(), [s], now, cfg)).toBe('sanctioned');
+    expect(exclusion(o, mkMovil(), [], now, cfg)).toBe('filters');
+    expect(exclusion(o, mkMovil({ vehicleAttrs: ['trunk'] }), [], now, cfg)).toBeNull();
   });
 });
