@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapWeb } from '../MapWeb';
+import { Offer } from './Offer';
 import type { useDriver } from '../useDriver';
 
 type Driver = ReturnType<typeof useDriver>;
@@ -7,7 +9,12 @@ type Driver = ReturnType<typeof useDriver>;
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 
 export function Home({ d }: { d: Driver }) {
-  const { s, fix, gpsError } = d;
+  const { s, fix, gpsError, clearNote } = d;
+  useEffect(() => {
+    if (!s.note) return;
+    const t = setTimeout(clearNote, 5000);
+    return () => clearTimeout(t);
+  }, [s.note, clearNote]);
   const replaced = s.conn === 'replaced';
   const bar =
     s.conn === 'online' ? { bg: '#16a34a', text: 'Conectado' }
@@ -27,6 +34,7 @@ export function Home({ d }: { d: Driver }) {
           </Pressable>
         )}
       </View>
+      {s.note && <Text style={styles.note}>{s.note}</Text>}
       {gpsError && <Text style={styles.gpsError}>{gpsError}</Text>}
       {sanctioned && <Text style={styles.sanction}>Sancionado hasta {hhmm(s.sanctionedUntil!)}</Text>}
       <View style={styles.map}>
@@ -42,6 +50,7 @@ export function Home({ d }: { d: Driver }) {
       <Pressable onPress={d.logout}>
         <Text style={styles.link}>Cerrar sesión</Text>
       </Pressable>
+      {s.offer && <Offer offer={s.offer} pending={s.pending} send={d.send} />}
     </View>
   );
 }
@@ -54,6 +63,7 @@ const styles = StyleSheet.create({
   barButtonText: { color: '#c62828', fontWeight: '600' },
   gpsError: { color: '#c62828', textAlign: 'center', padding: 8, fontWeight: '600' },
   sanction: { textAlign: 'center', padding: 8, backgroundColor: '#fee2e2', color: '#991b1b', fontWeight: '600' },
+  note: { textAlign: 'center', padding: 8, backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '600' },
   map: { flex: 1 },
   state: { margin: 16, borderRadius: 16, paddingVertical: 28, alignItems: 'center' },
   stateText: { fontSize: 28, fontWeight: '800' },

@@ -74,6 +74,8 @@ export function useDriver(session: Session, onLogout: () => void) {
     return ok;
   }, []);
 
+  const clearNote = useCallback(() => dispatch({ t: 'clearNote' }), []);
+
   const setFree = useCallback((free: boolean) => {
     dispatch({ t: 'free', free });
     conn.current?.send({ t: 'state', state: free ? 'free' : 'busy' }); // si no hay socket, Conn lo manda al reconectar
@@ -85,5 +87,5 @@ export function useDriver(session: Session, onLogout: () => void) {
     onLogout();
   }, [session.token, onLogout]);
 
-  return { s, send, setFree, logout, fix, gpsError, base, token: session.token };
+  return { s, send, clearNote, setFree, logout, fix, gpsError, base, token: session.token };
 }

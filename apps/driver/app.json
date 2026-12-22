@@ -25,7 +25,8 @@
         {
           "locationWhenInUsePermission": "Central usa tu ubicación para asignarte viajes cercanos."
         }
-      ]
+      ],
+      "expo-audio"
     ]
   }
 }

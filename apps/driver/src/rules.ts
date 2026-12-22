@@ -1,3 +1,5 @@
+import type { Payment } from '@central/core';
+
 const R = 6_371_000;
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -15,3 +17,11 @@ export function shouldSendFix(
 ): boolean {
   return !last || now - last.at >= 10_000 || meters(last, next) >= 30;
 }
+
+export const secondsLeft = (deadline: string, now: number): number =>
+  Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
+
+const PAYMENT: Record<Payment, string> = {
+  cash: 'Efectivo', transfer: 'Transferencia', debit: 'Débito', qr: 'QR', company: 'Cuenta empresa', art: 'ART',
+};
+export const paymentLabel = (p: Payment): string => PAYMENT[p];

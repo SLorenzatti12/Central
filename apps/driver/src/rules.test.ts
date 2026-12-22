@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shouldSendFix } from './rules';
+import { paymentLabel, secondsLeft, shouldSendFix } from './rules';
 
 const last = { lat: -31.43, lon: -62.08, at: 1_000_000 };
 
@@ -20,5 +20,22 @@ describe('shouldSendFix', () => {
     const same = { lat: last.lat, lon: last.lon };
     expect(shouldSendFix(last, same, last.at + 9_000)).toBe(false);
     expect(shouldSendFix(last, same, last.at + 10_000)).toBe(true);
+  });
+});
+
+describe('secondsLeft', () => {
+  const now = Date.parse('2026-01-01T12:00:00Z');
+  it('redondea hacia arriba', () => {
+    expect(secondsLeft(new Date(now + 59_200).toISOString(), now)).toBe(60);
+  });
+  it('vencida da 0, nunca negativo', () => {
+    expect(secondsLeft(new Date(now - 5000).toISOString(), now)).toBe(0);
+  });
+});
+
+describe('paymentLabel', () => {
+  it('etiquetas de la consola', () => {
+    expect(paymentLabel('cash')).toBe('Efectivo');
+    expect(paymentLabel('company')).toBe('Cuenta empresa');
   });
 });
