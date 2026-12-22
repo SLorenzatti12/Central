@@ -1,13 +1,22 @@
-import Constants from 'expo-constants';
 import { StatusBar } from 'expo-status-bar';
+import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { api } from './src/api';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Home } from './src/screens/Home';
 import { Login } from './src/screens/Login';
-import { serverUrl } from './src/serverUrl';
-import { clearSession, loadSession, type Session } from './src/session';
+import { loadSession, type Session } from './src/session';
+import { base, useDriver } from './src/useDriver';
 
-const base = serverUrl(Constants.expoConfig?.hostUri, process.env.EXPO_PUBLIC_SERVER_URL);
+// Solo se monta con sesión: mantiene el teléfono despierto en todas las pantallas, no en el login.
+function KeepAwake() {
+  useKeepAwake();
+  return null;
+}
+
+function Driver({ session, onLogout }: { session: Session; onLogout: () => void }) {
+  const d = useDriver(session, onLogout);
+  return <Home d={d} />;
+}
 
 export default function App() {
   // undefined = leyendo el almacenamiento; null = sin sesión.
@@ -17,22 +26,14 @@ export default function App() {
     loadSession().then(setSession, () => setSession(null));
   }, []);
 
-  async function logout() {
-    if (session) await api(base, session.token, 'POST', '/auth/logout').catch(() => {});
-    await clearSession();
-    setSession(null);
-  }
-
   return (
     <View style={styles.container}>
       {session === undefined ? (
-        <ActivityIndicator />
+        <ActivityIndicator style={styles.center} />
       ) : session ? (
         <>
-          <Text style={styles.title}>Sesión iniciada</Text>
-          <Pressable style={styles.button} onPress={logout}>
-            <Text style={styles.buttonText}>Cerrar sesión</Text>
-          </Pressable>
+          <KeepAwake />
+          <Driver session={session} onLogout={() => setSession(null)} />
         </>
       ) : (
         <Login base={base} onLoggedIn={setSession} />
@@ -43,8 +44,6 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '600', marginBottom: 16, textAlign: 'center' },
-  button: { backgroundColor: '#1a73e8', borderRadius: 8, padding: 14, alignItems: 'center', margin: 24 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  container: { flex: 1, backgroundColor: '#fff' },
+  center: { flex: 1 },
 });

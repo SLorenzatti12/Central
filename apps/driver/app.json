@@ -19,7 +19,13 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Central usa tu ubicación para asignarte viajes cercanos."
+        }
+      ]
     ]
   }
 }
