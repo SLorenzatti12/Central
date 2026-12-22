@@ -12,6 +12,11 @@ export async function findOperatorByUsername(sql: Sql, username: string): Promis
   return r ? { id: r.id, username: r.username, passHash: r.pass_hash, role: r.role, active: r.active } : null;
 }
 
+export async function operatorUsername(sql: Sql, id: string): Promise<string | null> {
+  const [r] = await sql`select username from operators where id = ${id}`;
+  return r ? r.username : null;
+}
+
 export async function findDriverByUsername(sql: Sql, username: string): Promise<DriverRow | null> {
   const [r] = await sql`select id, username, pass_hash, name, active from drivers where username = ${username}`;
   return r ? { id: r.id, username: r.username, passHash: r.pass_hash, name: r.name, active: r.active } : null;

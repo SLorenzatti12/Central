@@ -52,11 +52,11 @@ export class Dispatcher {
     const sanctions = await activeSanctions(sql, now);
     const moviles = fleet.list();
     const from = eligible(order, moviles, sanctions, now, cfg).flatMap(m => (m.lastFix ? [{ id: m.driverId, pos: m.lastFix.pos }] : []));
-    const { etaSec, degraded } = from.length ? await this.d.eta.etas(from, order.pickup) : { etaSec: new Map<string, number>(), degraded: false };
+    const { etaSec, distM, degraded } = from.length ? await this.d.eta.etas(from, order.pickup) : { etaSec: new Map<string, number>(), distM: undefined, degraded: false };
     if (degraded) hub.toOperators({ t: 'warning', text: 'Servicio de rutas no disponible: tiempos estimados por distancia.' });
     // Lista fresca: durante la consulta de ETAs el estado de la flota pudo cambiar.
     const dec = decideDispatch({ order, moviles: fleet.list(), queue: fleet.queue(), sanctions, etaSec, now, cfg, skipQueue });
-    if (dec.kind === 'offer') { await this.offer(order, dec.driverId, cfg, SYSTEM); return; }
+    if (dec.kind === 'offer') { await this.offer(order, dec.driverId, cfg, SYSTEM, degraded ? new Map() : distM ?? new Map()); return; }
     if (dec.kind === 'confirm_queue') {
       hub.toOperators({ t: 'queue_confirm', orderId, driverId: dec.driverId });
       hub.toOperators({ t: 'order', order });
@@ -78,9 +78,18 @@ export class Dispatcher {
     }
   }
 
-  private async offer(order: Order, driverId: string, cfg: DispatchConfig, actor: string): Promise<boolean> {
+  /** distM: distancias ya calculadas por el despacho; sin mapa se consulta sólo este móvil. Nunca bloquea la oferta. */
+  private async offer(order: Order, driverId: string, cfg: DispatchConfig, actor: string, distM?: Map<string, number>): Promise<boolean> {
+    let distanceM = distM?.get(driverId) ?? null;
+    const pos = this.d.fleet.get(driverId)?.lastFix?.pos;
+    if (!distM && pos) {
+      try {
+        const r = await this.d.eta.etas([{ id: driverId, pos }], order.pickup);
+        if (!r.degraded) distanceM = r.distM?.get(driverId) ?? null;
+      } catch (e) { this.warn('distancia no disponible', e); }
+    }
     const deadline = new Date(this.d.now().getTime() + cfg.offerTimeoutSec * 1000);
-    const o = await this.transition(order.id, { type: 'offer', driverId, deadline, distanceM: null }, actor);
+    const o = await this.transition(order.id, { type: 'offer', driverId, deadline, distanceM }, actor);
     if (!o) return false;
     this.d.fleet.setPendingOffer(driverId, o.id);
     this.d.hub.toDriver(driverId, offerMsg(o));

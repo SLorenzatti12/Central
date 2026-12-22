@@ -67,6 +67,43 @@ describe('dispatcher', () => {
     expect(toOps.some(m => m.t === 'order' && m.order.status === 'offered')).toBe(true);
   });
 
+  it('auto dispatch stores distanceM of the chosen movil (db and operators)', async () => {
+    movil('a', { lat: 0.9, lon: 5 });
+    const eta2: EtaProvider = { etas: async from => ({ etaSec: new Map(from.map(f => [f.id, 10])), distM: new Map([['a', 900]]), degraded: false }) };
+    const d2 = new Dispatcher({ sql, fleet: app.fleet, hub: app.hub, eta: eta2, now: () => now });
+    const o = await order();
+    await d2.dispatch(o.id);
+    expect((await getOrder(sql, o.id))!.distanceM).toBe(900);
+    expect(toOps.some(m => m.t === 'order' && m.order.distanceM === 900)).toBe(true);
+  });
+
+  it('manual assign computes distanceM for that single movil; degraded or throw gives null', async () => {
+    const calls: string[][] = [];
+    const mkD = (e: EtaProvider) => new Dispatcher({ sql, fleet: app.fleet, hub: app.hub, eta: e, now: () => now });
+    const good: EtaProvider = { etas: async from => { calls.push(from.map(f => f.id)); return { etaSec: new Map(), distM: new Map([['d1', 700]]), degraded: false }; } };
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o1 = await order({ status: 'manual', everManual: true });
+    await mkD(good).manualAssign(o1.id, 'd1', 'op1');
+    expect(calls).toEqual([['d1']]);
+    expect((await getOrder(sql, o1.id))!.distanceM).toBe(700);
+    await d.reply('d1', o1.id, false);
+    const deg: EtaProvider = { etas: async () => ({ etaSec: new Map([['d1', 5]]), degraded: true }) };
+    await mkD(deg).manualAssign(o1.id, 'd1', 'op1');
+    expect((await getOrder(sql, o1.id))!.distanceM).toBeNull();
+    await d.reply('d1', o1.id, false);
+    const boom: EtaProvider = { etas: async () => { throw new Error('x'); } };
+    await mkD(boom).manualAssign(o1.id, 'd1', 'op1');
+    expect(await status(o1.id)).toBe('offered');
+    expect((await getOrder(sql, o1.id))!.distanceM).toBeNull();
+  });
+
+  it('manual assign without position gives null distanceM', async () => {
+    app.fleet.connect('d1', 'vd1', { driver: [], vehicle: [] }, 'd1');
+    const o = await order({ status: 'manual', everManual: true });
+    await d.manualAssign(o.id, 'd1', 'op1');
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'offered', distanceM: null });
+  });
+
   it('in_person offers to queue head', async () => {
     movil('d1', { lat: 0.5, lon: 0.5 }); movil('d2', { lat: 0.9, lon: 0.9 });
     expect(app.fleet.queue().map(e => e.driverId)).toEqual(['d1', 'd2']);
@@ -257,6 +294,7 @@ describe('dispatcher', () => {
     await d.trip('d2', o.id, 'start_route');
     expect(await status(o.id)).toBe('assigned');
     await d.trip('d1', o.id, 'start_route');
+    expect((await getOrder(sql, o.id))!.startedAt).toEqual(now);
     expect(app.fleet.get('d1')!.state).toBe('busy');
     await d.trip('d1', o.id, 'pickup');
     await d.trip('d1', o.id, 'finish');

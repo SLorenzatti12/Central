@@ -21,6 +21,17 @@ beforeEach(async () => { await sql`truncate orders, order_events`; });
 afterAll(async () => { await sql.end(); });
 
 describe('orders repo', () => {
+  it('stores createdByName, distanceM and startedAt', async () => {
+    const o = mk({ createdByName: 'ana' });
+    await insertOrder(sql, o, 'op1');
+    expect((await getOrder(sql, o.id))!.createdByName).toBe('ana');
+    await transitionOrder(sql, o.id, { type: 'offer', driverId: 'd1', deadline: T0, distanceM: 1250 }, T0, 'system');
+    await transitionOrder(sql, o.id, { type: 'accept', driverId: 'd1' }, T0, 'd1');
+    const r = await transitionOrder(sql, o.id, { type: 'start_route' }, new Date(T0.getTime() + 5000), 'd1');
+    expect(r).toMatchObject({ distanceM: 1250, startedAt: new Date(T0.getTime() + 5000) });
+    expect(await getOrder(sql, o.id)).toEqual(r);
+  });
+
   it('insert then read active', async () => {
     const o = mk({ phone: '351' });
     await insertOrder(sql, o, 'op1');
