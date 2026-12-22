@@ -3,7 +3,7 @@ Sistema de asignación de viajes
 
 Sistema de despacho para una remisería de San Francisco (Córdoba, Argentina): recibe pedidos, ofrece el viaje al móvil con menor tiempo de llegada por calles (OSRM), maneja la fila de la central, despacho manual, sanciones, programados, mensajería y cierre de turno.
 
-**Estado: la Fase 1 es sólo simulación.** Hoy existen el servidor de despacho, un simulador headless (choferes y pedidos virtuales) y la consola del operador; la app de choferes es el plan siguiente.
+**Estado: la Fase 1 es sólo simulación.** Hoy existen el servidor de despacho, un simulador headless (choferes y pedidos virtuales) y la consola del operador; la app de choferes (Plan 3) ya existe.
 
 - Diseño: [docs/superpowers/specs/2026-12-20-remiseria-fase1-design.md](docs/superpowers/specs/2026-12-20-remiseria-fase1-design.md)
 - Plan 1 (núcleo: servidor + simulador): [docs/superpowers/plans/2026-12-20-fase1-plan1-nucleo-servidor.md](docs/superpowers/plans/2026-12-20-fase1-plan1-nucleo-servidor.md)
@@ -111,6 +111,25 @@ Colores del mapa:
 Sin conexión: aparece un banner y la consola reconecta sola; un pedido cargado mientras tanto queda en espera y se envía al volver, sin duplicarse.
 
 El proxy `/api` es sólo de desarrollo (Vite); servirlo en producción es parte de la etapa de puesta en marcha.
+
+## App de choferes
+
+App Expo para los choferes (`apps/driver`, `@central/driver`). Se prueba en el iPhone con Expo Go, contra el servidor de la Mac.
+
+1. Con el servidor andando, en la Mac:
+
+   ```sh
+   corepack pnpm --filter @central/driver start
+   ```
+
+2. Instalar Expo Go desde el App Store y escanear el QR de la terminal con la cámara del iPhone.
+3. El iPhone y la Mac tienen que estar en la misma WiFi.
+4. Si el teléfono no conecta, revisar que el firewall de macOS permita conexiones entrantes a Node en el puerto 3000.
+5. La app toma la URL del servidor de `EXPO_PUBLIC_SERVER_URL` si está definida; si no, usa `http://<host de Expo>:3000`.
+
+Para probar, crear un chofer desde la consola con un usuario admin: Administración → Choferes → completar Usuario, Nombre y Contraseña, marcar los Autos habilitados y tocar "Guardar chofer". Con dos autos habilitados, la app pide elegir cuál usar.
+
+Limitación conocida: los audios grabados en la consola (webm/opus) pueden no reproducirse en iPhone; en Android sí.
 
 ## Tests
 

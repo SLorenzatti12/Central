@@ -1,12 +1,15 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
+import * as fixesRepo from './repos/fixes.js';
 import { createDb } from './db.js';
 import { migrate } from './migrate.js';
 import { buildApp } from './app.js';
 import { getConfig, saveConfig } from './repos/config.js';
 import { insertOrder } from './repos/orders.js';
 import { createDriver, createOperator, createVehicle, linkDriverVehicle } from './repos/people.js';
+
+vi.mock('./repos/fixes.js', async orig => { const m = await orig<typeof import('./repos/fixes.js')>(); return { ...m, insertFix: vi.fn(m.insertFix) }; });
 
 const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remiseria@localhost:5433/remiseria_test');
 let app: FastifyInstance;
@@ -18,7 +21,7 @@ beforeAll(async () => {
   await app.ready();
 });
 beforeEach(async () => {
-  await sql`truncate sessions, driver_vehicles, drivers, vehicles, operators, config, orders cascade`;
+  await sql`truncate sessions, driver_vehicles, drivers, vehicles, operators, config, orders, fixes cascade`;
   await saveConfig(sql, { centralZone: [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }, { lat: 1, lon: 0 }] });
   app.deps.config.current = await getConfig(sql);
   for (const d of app.fleet.list()) app.fleet.remove(d.driverId);
@@ -95,6 +98,31 @@ describe('hub', () => {
     expect(await d1.closed).toBe(4000);
     await tick(); expect(app.fleet.get('d1')?.connected).toBe(true);
     void d2;
+  });
+
+  it('saves every valid fix with driver, vehicle and exact coordinates; skips out-of-range', async () => {
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.25 }));
+    d.ws.send(JSON.stringify({ t: 'fix', lat: -31.4271, lon: -62.0834 }));
+    d.ws.send(JSON.stringify({ t: 'fix', lat: 200, lon: 0 })); await tick();
+    // el insert ya no se espera en el hub: se aguarda a que lleguen las dos filas válidas
+    await vi.waitFor(async () => expect(await sql`select 1 from fixes`).toHaveLength(2));
+    const rows = await sql`select driver_id, vehicle_id, lat, lon from fixes order by lat desc`;
+    expect(rows.map(r => ({ ...r }))).toEqual([
+      { driver_id: 'd1', vehicle_id: 'v1', lat: 0.5, lon: 0.25 },
+      { driver_id: 'd1', vehicle_id: 'v1', lat: -31.4271, lon: -62.0834 },
+    ]);
+  });
+
+  it('a failing fix insert still updates the fleet, is logged, and keeps the socket open', async () => {
+    const err = vi.spyOn(app.log, 'error').mockImplementation(() => {});
+    vi.mocked(fixesRepo.insertFix).mockRejectedValueOnce(new Error('db caída'));
+    const d = await connect(drTok); await tick();
+    d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();
+    expect(app.fleet.get('d1')?.lastFix?.pos).toEqual({ lat: 0.5, lon: 0.5 });
+    expect(err).toHaveBeenCalled();
+    expect(d.ws.readyState).toBe(d.ws.OPEN);
+    err.mockRestore();
   });
 
   it('invalid driver message is ignored', async () => {

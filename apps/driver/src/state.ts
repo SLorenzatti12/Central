@@ -1,0 +1,87 @@
+import type { MessageView, ToDriver, Trip } from '@central/core';
+
+export type Offer = Extract<ToDriver, { t: 'offer' }>;
+
+export interface DriverState {
+  conn: 'connecting' | 'online' | 'offline' | 'replaced';
+  free: boolean; // intención del chofer: LIBRE/OCUPADO
+  offer: Offer | null;
+  lastOffer: Offer | null;
+  note: string | null; // aviso breve ("La oferta venció", etc.)
+  trip: Trip | null;
+  pending: boolean; // esperando respuesta a un envío
+  messages: MessageView[];
+  sanctionedUntil: string | null;
+  label: string;
+}
+
+export type Action =
+  | { t: 'server'; msg: ToDriver }
+  | { t: 'me'; label: string; trip: Trip | null; sanctionedUntil: string | null }
+  | { t: 'conn'; conn: DriverState['conn'] }
+  | { t: 'free'; free: boolean }
+  | { t: 'sent' }
+  | { t: 'history'; messages: MessageView[] }
+  | { t: 'clearNote' };
+
+export const INITIAL: DriverState = {
+  conn: 'connecting', free: false, offer: null, lastOffer: null, note: null,
+  trip: null, pending: false, messages: [], sanctionedUntil: null, label: '',
+};
+
+const CLOSED_NOTE = {
+  rejected: 'Rechazaste la oferta',
+  timeout: 'La oferta venció',
+  cancelled: 'La central canceló el pedido',
+} as const;
+
+const byAt = (a: MessageView, b: MessageView) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+
+function server(s: DriverState, m: ToDriver): DriverState {
+  switch (m.t) {
+    case 'offer':
+      return { ...s, offer: m, lastOffer: m, note: null, pending: false };
+    case 'offer_closed':
+      if (s.offer?.orderId !== m.orderId) return s;
+      if (m.reason === 'accepted') return { ...s, offer: null }; // el viaje llega por trip_state
+      return { ...s, offer: null, pending: false, note: CLOSED_NOTE[m.reason] };
+    case 'trip_state': {
+      if (m.status === 'finished') return { ...s, trip: null, free: true, pending: false };
+      if (m.status === 'cancelled') return { ...s, trip: null, free: true, pending: false, note: 'La central canceló el viaje' };
+      if (s.trip?.orderId === m.orderId) return { ...s, trip: { ...s.trip, status: m.status }, free: false, pending: false };
+      const o = s.lastOffer;
+      if (o?.orderId === m.orderId) {
+        const { orderId, address, pickup, observation, payment, scheduledAt } = o;
+        return { ...s, trip: { orderId, status: m.status, address, pickup, observation, payment, scheduledAt }, free: false, pending: false };
+      }
+      return s; // pedido desconocido: Conn vuelve a pedir /driver/me
+    }
+    case 'message':
+      return s.messages.some((x) => x.id === m.msg.id) ? s : { ...s, messages: [...s.messages, m.msg].sort(byAt) };
+    case 'sanctioned':
+      return { ...s, sanctionedUntil: m.until };
+  }
+}
+
+export function reduce(s: DriverState, a: Action): DriverState {
+  switch (a.t) {
+    case 'server':
+      return server(s, a.msg);
+    case 'me':
+      return { ...s, label: a.label, trip: a.trip, sanctionedUntil: a.sanctionedUntil, free: a.trip ? false : s.free, pending: false };
+    case 'conn':
+      // la respuesta pudo perderse con el socket; el server no reenvía offer_closed y reenvía la oferta vigente tras 'online'
+      return { ...s, conn: a.conn, pending: false, ...(a.conn === 'online' ? { offer: null } : {}) };
+    case 'free':
+      return { ...s, free: a.free };
+    case 'sent':
+      return { ...s, pending: true };
+    case 'history': {
+      const known = new Set(s.messages.map((x) => x.id));
+      const fresh = a.messages.filter((x) => !known.has(x.id));
+      return fresh.length ? { ...s, messages: [...s.messages, ...fresh].sort(byAt) } : s;
+    }
+    case 'clearNote':
+      return { ...s, note: null };
+  }
+}

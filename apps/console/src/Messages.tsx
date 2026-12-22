@@ -65,15 +65,17 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const r = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      // AAC/mp4 when the browser can record it: iPhones can't play webm/opus.
+      const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) ?? 'audio/webm';
+      const r = new MediaRecorder(stream, { mimeType: type });
       const chunks: Blob[] = [];
       r.ondataavailable = (ev) => chunks.push(ev.data);
       r.onstop = () => {
         stream?.getTracks().forEach((t) => t.stop());
         rec.current = null;
         setRecording(false);
-        const blob = new Blob(chunks, { type: 'audio/webm' });
-        api('POST', `/messages/audio?to=${encodeURIComponent(to)}`, undefined, { rawBody: blob, contentType: 'audio/webm' }).then(() => setError(''), () => setError('No se pudo enviar el audio'));
+        const blob = new Blob(chunks, { type });
+        api('POST', `/messages/audio?to=${encodeURIComponent(to)}`, undefined, { rawBody: blob, contentType: type }).then(() => setError(''), () => setError('No se pudo enviar el audio'));
       };
       rec.current = r;
       r.start();

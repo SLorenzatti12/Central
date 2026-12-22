@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { DispatchConfig } from '@central/core';
 import type { Sql } from '../db.js';
 import { hashPassword, requireAuth } from '../auth.js';
+import { fixesBetween } from '../repos/fixes.js';
 import { getConfig, saveConfig } from '../repos/config.js';
 
 const DRIVER_ATTRS = ['female_driver', 'transfer', 'debit', 'tickets'];
@@ -140,6 +141,15 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string } }>('/admin/places/:id', { ...admin, schema: { params: idParams } }, async (req, reply) => {
     const r = await sql`delete from places where id = ${req.params.id} returning id`;
     return r.length ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
+  });
+
+  app.get<{ Querystring: { driverId: string; from: string; to: string } }>('/admin/tracks', {
+    ...admin, schema: { querystring: { type: 'object', required: ['driverId', 'from', 'to'], properties: { driverId: str, from: { type: 'string' }, to: { type: 'string' } } } },
+  }, async (req, reply) => {
+    const from = new Date(req.query.from); const to = new Date(req.query.to);
+    if (isNaN(+from) || isNaN(+to) || to < from) return reply.code(400).send({ error: 'invalid_range' });
+    if (+to - +from > 24 * 3600_000) return reply.code(400).send({ error: 'range_too_long' });
+    return { points: await fixesBetween(sql, req.query.driverId, from, to) };
   });
 
   app.get('/admin/config', admin, async () => getConfig(sql));
