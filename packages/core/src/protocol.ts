@@ -25,6 +25,9 @@ export type ToOperator =
   | { t: 'sanction'; sanction: Sanction } | { t: 'message'; msg: MessageView }
   | { t: 'warning'; text: string };
 
+/** Viaje en curso del chofer, como lo devuelve GET /driver/me. */
+export interface Trip { orderId: string; status: OrderStatus; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null }
+
 export type MovilView = Movil & { signal: boolean; sanctioned: boolean; label: string };
 export interface MessageView { id: string; from: string; to: string; text: string | null; audioUrl: string | null; at: string }
 

@@ -8,6 +8,7 @@ import { orderRoutes } from './routes/orders.js';
 import { sanctionRoutes } from './routes/sanctions.js';
 import { messageRoutes } from './routes/messages.js';
 import { shiftRoutes } from './routes/shift.js';
+import { driverRoutes } from './routes/driver.js';
 import { getConfig } from './repos/config.js';
 import websocket from '@fastify/websocket';
 import { Fleet } from './fleet.js';
@@ -45,5 +46,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(sanctionRoutes);
   await app.register(messageRoutes);
   await app.register(shiftRoutes);
+  await app.register(driverRoutes);
   return app;
 }
