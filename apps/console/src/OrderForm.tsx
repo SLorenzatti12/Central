@@ -87,7 +87,8 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
     e.preventDefault();
     if (!point || sending) return;
     const digits = d.phone.replace(/\D/g, '');
-    const mine = d.noteFor === digits; // la nota sólo vale para el teléfono con que se leyó
+    // la nota sólo vale para el teléfono con que se leyó; con teléfono corto no se leyó nada, lo escrito es de este pedido
+    const mine = d.noteFor === digits || digits.length < 6;
     const note = mine ? d.note.trim() : '';
     const qty = Math.min(MAX_QTY, Math.max(1, Math.trunc(Number(d.qty)) || 1));
     const mk = (i: number): Body => {

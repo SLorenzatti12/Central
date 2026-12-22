@@ -303,6 +303,18 @@ describe('OrderForm', () => {
       expect(calls('PUT', '/clients')).toHaveLength(0);
     });
 
+    it('con teléfono corto la nota escrita va en la observación y no se guarda', async () => {
+      route(null);
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Teléfono'), '123');
+      await userEvent.type(note(), 'hola');
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(posts()).toHaveLength(1));
+      expect(posts()[0]![2].observation).toBe('hola');
+      expect(calls('PUT', '/clients')).toHaveLength(0);
+    });
+
     it('volver a salir del teléfono con el mismo número no pisa la nota escrita', async () => {
       route('x');
       render(<OrderForm {...props} pick={P} />);
