@@ -34,6 +34,18 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - `dev` del servidor carga `.env` (necesita Node >= 22.9).
 - Estado: la PR está abierta. El usuario tiene que revisar el diseño y mergear.
 
+## En curso — Estética de la consola (rama `SLorenzatti12/consola-estetica`, encadenada sobre el Grupo 2), hecho de forma autónoma
+- Es sólo CSS (`apps/console/src/styles.css`): no cambia comportamiento.
+- **Paleta:** asfalto `#22303c` y ámbar de remís `#e8a317` como único acento. Los colores de estado no se tocaron.
+- **Cambios:**
+  - números de ancho fijo en tablas y en la barra de estado;
+  - encabezados de tabla fijos al hacer scroll;
+  - formulario con columna fija de etiquetas;
+  - pestañas con subrayado;
+  - login rediseñado;
+  - foco visible en ámbar.
+- Verificado con capturas a 1440 y 1024 px y en la pestaña Administración (sin cambios ahí). Console: 105 tests OK.
+
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
