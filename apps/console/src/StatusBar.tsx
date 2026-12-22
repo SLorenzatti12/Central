@@ -23,7 +23,7 @@ export function StatusBar({ live, now }: { live: Live; now: Date }) {
       <span>Activos: {orders.filter((o) => o.status !== 'manual' && o.status !== 'scheduled').length}</span>
       <span>Programados: {orders.filter((o) => o.status === 'scheduled').length}</span>
       <span>Móviles libres: {n('free')} · ocupados: {n('busy')} · sin señal: {n('no_signal')}</span>
-      <span>Operadora: {session()?.username}</span>
+      {session()?.username && <span>Operadora: {session()?.username}</span>}
       <span>Viajes del turno: {trips ?? '—'}</span>
       <span className="clock">{hhmmss(now.toISOString())}</span>
     </footer>

@@ -75,14 +75,14 @@ Lineamientos de trabajo para este repo, adaptados de los del Estudio Rocha & Aso
 - Docker compose levanta:
   - `db` en 5432 (desarrollo);
   - `db_test` en 5433 (tests del servidor);
-  - `osrm` en 5001.
+  - `osrm` en 5000 (`OSRM_PORT`; en macOS, donde AirPlay ocupa el 5000, usá 5001 vía `OSRM_PORT`).
 - Arrancá con `docker compose start` y pará con `docker compose stop`; los datos se conservan.
 - Las variables que llegan a la consola o a la app son públicas. Los secretos van en el servidor.
 - El repo `SLorenzatti12/Central` es **público**: no commitees `.env`, credenciales ni datos reales.
 
 ## Antes de entregar
 
-- **Siempre:** `corepack pnpm -r typecheck` y los tests de cada paquete tocado (`corepack pnpm --filter <pkg> test`). Los del servidor necesitan `db_test` y OSRM levantados.
+- **Siempre:** `corepack pnpm -r typecheck` y los tests de cada paquete tocado (`corepack pnpm --filter <pkg> test`). Los del servidor necesitan sólo `db_test` (el test contra OSRM real se saltea sin `OSRM_URL`); los del simulador también necesitan OSRM levantado.
 - **Si tocaste la consola:** probala en el navegador, también con la ventana chica.
 - **Si tocaste la app de choferes:** probala en el iPhone con Expo Go cuando el cambio lo amerite (audio, GPS, ofertas).
 - **Si cambiás un comportamiento cubierto por un test,** actualizá el test.

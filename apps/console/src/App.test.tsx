@@ -103,6 +103,7 @@ describe('mapa en otra ventana', () => {
     window.history.pushState({}, '', '/?mapa');
     try {
       render(<App />);
+      expect(screen.getByTestId('map-only')).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Central' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Abrir mapa en otra ventana' })).toBeNull();
     } finally {

@@ -12,6 +12,8 @@ describe('time', () => {
     expect(km(1250)).toBe('1,3 km');
     expect(km(800)).toBe('0,8 km');
     expect(km(null)).toBe('');
+    expect(km(undefined as never)).toBe('');
+    expect(km(1150)).toBe('1,2 km');
   });
   it('fecha sólo si no es hoy', () => {
     expect(whenLabel(iso, new Date(2026, 11, 22, 8, 0))).toBe('19:02');
