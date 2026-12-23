@@ -16,7 +16,7 @@ function toOrder(r: Record<string, any>): Order {
     observation: r.observation, filters: r.filters, payment: r.payment, prepaid: r.prepaid,
     channel: r.channel, phone: r.phone, scheduledAt: r.scheduled_at, driverId: r.driver_id,
     offerDeadline: r.offer_deadline, everManual: r.ever_manual, distanceM: r.distance_m, startedAt: r.started_at, createdByName: r.created_by_name, priority: r.priority,
-    destination: r.destination, dropoff: r.dropoff_lat === null ? null : { lat: r.dropoff_lat, lon: r.dropoff_lon }, fare: r.fare, finalFare: r.final_fare, createdAt: r.created_at,
+    destination: r.destination, dropoff: r.dropoff_lat === null ? null : { lat: r.dropoff_lat, lon: r.dropoff_lon }, fare: r.fare, finalFare: r.final_fare, meterFare: r.meter_fare, createdAt: r.created_at,
     finishedAt: r.finished_at, cancelReason: r.cancel_reason, cancelledAt: r.cancelled_at,
   };
 }
@@ -98,6 +98,13 @@ export async function offeredTo(sql: Sql, driverId: string, now: Date): Promise<
 export async function tripOf(sql: Sql, driverId: string): Promise<Order | null> {
   const [r] = await sql`select * from orders where driver_id = ${driverId} and status in ('assigned', 'en_route', 'on_board')
     order by updated_at desc limit 1`;
+  return r ? toOrder(r) : null;
+}
+
+/** Lo que marcó la tickera, cargado por el chofer de ese viaje ya terminado. `null` si el viaje no es suyo o no terminó. */
+export async function setMeterFare(sql: Sql, id: string, driverId: string, amount: number): Promise<Order | null> {
+  const [r] = await sql`update orders set meter_fare = ${amount}
+    where id = ${id} and driver_id = ${driverId} and status = 'finished' returning *`;
   return r ? toOrder(r) : null;
 }
 

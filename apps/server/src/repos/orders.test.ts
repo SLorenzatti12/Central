@@ -12,7 +12,7 @@ let n = 0;
 const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: ['ac'], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
-  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null, meterFare: null,
   createdAt: T0, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 

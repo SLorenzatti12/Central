@@ -27,13 +27,19 @@ const PAYMENT: Record<Payment, string> = {
 export const paymentLabel = (p: Payment): string => PAYMENT[p];
 
 // A mano: el toLocaleString de Hermes no separa miles igual en todos los teléfonos.
-const money = (n: number) => `$ ${String(n).replace(/\B(?=(\d{3})+$)/g, '.')}`;
+export const money = (n: number) => `$ ${String(n).replace(/\B(?=(\d{3})+$)/g, '.')}`;
 export const fareLabel = ({ fare, prepaid }: Pick<Trip, 'fare' | 'prepaid'>): string | null =>
   prepaid ? 'Ya está pago: no cobrar' : fare === null ? null : `Importe estimado: ${money(fare)}`;
 
 /** Al terminar no se muestra ningún importe nuestro: por ley vale el de la tickera del auto. */
 export const finalLabel = ({ prepaid }: Pick<Trip, 'prepaid'>): string =>
   prepaid ? 'Ya está pago: no cobrar' : 'Cobrá lo que marca la tickera';
+
+/** Pesos enteros escritos por el chofer. Con puntos o comas da null: adivinar podría multiplicar el importe por cien. */
+export const meterAmount = (text: string): number | null => {
+  const n = /^\d+$/.test(text.trim()) ? Number(text) : 0;
+  return n >= 1 && n <= 10_000_000 ? n : null; // mismo tope que el servidor
+};
 
 const STEPS: Partial<Record<OrderStatus, { step: 'start_route' | 'pickup' | 'finish'; label: string }>> = {
   assigned: { step: 'start_route', label: 'Voy en camino' },
