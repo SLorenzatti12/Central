@@ -36,11 +36,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 ## Hecho — Grupo 3: panel de radio
 - Diseño aprobado: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Plan: `docs/superpowers/plans/2026-12-22-paridad-grupo3-radio.md`.
 - Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
-- Hecho, sólo en la consola:
-  - panel "Radio" arriba del formulario, con el último móvil en grande y las últimas 10 llamadas;
-  - el audio entrante suena solo y en cola, y no suena mientras la operadora graba;
-  - aviso "Activar sonido" si el navegador lo bloquea;
-  - botón "Hablar a Móvil N", de mantener apretado.
+- Hecho, sólo en la consola: último móvil en grande y las últimas 10 llamadas; el audio entrante suena solo y en cola, salvo mientras la operadora graba; botón "Hablar" de mantener apretado.
 - Verificado 2026-12-22:
   - console 134 tests, typecheck OK; revisiones por tarea y revisión final con un arreglo, todo aprobado;
   - en el navegador con el simulador: la llamada aparece y suena, y "Hablar" le llega al móvil; la ventana chica (1024 px) se ve bien.
