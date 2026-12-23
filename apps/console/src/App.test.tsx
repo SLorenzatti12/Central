@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
-vi.mock('./MapView', () => ({ MapView: ({ onPick, pick }: { onPick?: (p: { lat: number; lon: number }) => void; pick?: unknown }) => <>{onPick && <button onClick={() => onPick({ lat: 1, lon: 2 })}>mapa-pick</button>}{pick ? <span>punto-en-mapa</span> : null}</> }));
+vi.mock('./MapView', () => ({ MapView: ({ onPick, pick }: { onPick?: (p: { lat: number; lon: number }) => void; pick?: unknown }) => <><span>mapa-acá</span>{onPick && <button onClick={() => onPick({ lat: 1, lon: 2 })}>mapa-pick</button>}{pick ? <span>punto-en-mapa</span> : null}</> }));
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: vi.fn((_m: string, path: string) => Promise.resolve(path === '/shift/last' ? { closure: null } : path === '/admin/config' ? { offerTimeoutSec: 30, scheduledLeadMin: 30, signalLostAfterSec: 90, autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 30, fareBase: 2200, fareBlock: 1100, farePartialPct: 70, centralZone: [] } : [])) }));
-const liveBox = vi.hoisted(() => ({ orders: {} as Record<string, unknown> }));
-vi.mock('./useLive', () => ({ useLive: () => ({ live: { moviles: {}, orders: liveBox.orders, finished: {}, sanctions: {}, alerts: {}, queueConfirm: null, messages: [] }, status: 'online', dispatchLocal: () => {} }) }));
+const liveBox = vi.hoisted(() => ({ orders: {} as Record<string, unknown>, alerts: {} as Record<string, unknown> }));
+vi.mock('./useLive', () => ({ useLive: () => ({ live: { moviles: {}, orders: liveBox.orders, finished: {}, sanctions: {}, alerts: liveBox.alerts, queueConfirm: null, messages: [] }, status: 'online', dispatchLocal: () => {} }) }));
 
 const reply = (status: number, body: unknown) =>
   vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
@@ -106,6 +106,45 @@ describe('mapa en otra ventana', () => {
     await submit();
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir mapa en otra ventana' }));
     expect(open).toHaveBeenCalledWith('/?mapa', 'central-mapa');
+  });
+
+  it('con el mapa afuera se oculta el de la consola; vuelve para marcar y al cerrar la ventana', async () => {
+    const win = { closed: false, focus: vi.fn(), postMessage: vi.fn() };
+    vi.stubGlobal('open', () => win);
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'operator' }));
+    render(<App />);
+    await submit();
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir mapa en otra ventana' }));
+    expect(screen.queryByText('mapa-acá')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar en el mapa' }));
+    await userEvent.click(screen.getByText('mapa-pick'));
+    expect(screen.queryByText('mapa-acá')).toBeNull();
+    expect(screen.getByText('Punto marcado')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Marcar destino en el mapa' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar marcado' }));
+    expect(screen.queryByText('mapa-acá')).toBeNull();
+
+    win.closed = true;
+    expect(await screen.findByText('mapa-acá', undefined, { timeout: 2500 })).toBeInTheDocument();
+  });
+
+  it('con el mapa afuera, "Ver en el mapa" de una alerta centra la otra ventana', async () => {
+    const win = { closed: false, focus: vi.fn(), postMessage: vi.fn() };
+    vi.stubGlobal('open', () => win);
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'operator' }));
+    liveBox.alerts = { a1: { id: 'a1', driverId: 'd1', label: 'Auto 1', at: '2026-12-21T12:00:00.000Z', pos: { lat: 1, lon: 2 }, ackedAt: null } };
+    try {
+      render(<App />);
+      await submit();
+      await userEvent.click(await screen.findByRole('button', { name: 'Abrir mapa en otra ventana' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Ver en el mapa' }));
+      expect(win.postMessage).toHaveBeenCalledWith({ focus: { lat: 1, lon: 2 } }, window.location.origin);
+      expect(win.focus).toHaveBeenCalled();
+    } finally {
+      liveBox.alerts = {};
+    }
   });
 
   it('con ?mapa y sesión muestra sólo el mapa', () => {

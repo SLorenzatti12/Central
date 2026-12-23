@@ -62,6 +62,9 @@ function Console() {
   const [tab, setTab] = useState<'ops' | 'admin'>('ops');
   const [focus, setFocus] = useState<LatLon | null>(null); // objeto nuevo en cada clic: vuelve a centrar aunque sea el mismo punto
   const [mapPick, setMapPick] = useState<((p: LatLon) => boolean) | null>(null);
+  const [mapWin, setMapWin] = useState<Window | null>(null);
+  const mapAway = !!mapWin && !mapWin.closed; // el reloj redibuja cada segundo: al cerrar esa ventana, el mapa vuelve solo
+  const marking = picking || mapPick !== null; // para marcar un punto hace falta el mapa acá, aunque haya otro abierto
   const go = (t: 'ops' | 'admin') => { setTab(t); setPick(null); setPicking(false); setMapPick(null); };
   const requestMapPick: PickRequest = (h) => setMapPick(() => h);
   return (
@@ -69,10 +72,15 @@ function Console() {
       {status !== 'online' && (
         <div className={`banner ${status}`} role="status">{status === 'offline' ? 'Sin conexión — reconectando…' : 'Conectando…'}</div>
       )}
-      <Alerts live={live} now={now} onFocus={(p) => setFocus({ ...p })} />
+      <Alerts live={live} now={now} onFocus={(p) => { if (mapAway) { mapWin.postMessage({ focus: p }, window.location.origin); mapWin.focus(); } else setFocus({ ...p }); }} />
       <h1>Central</h1>
       <main>
-        <div className="map"><button type="button" className="open-map" onClick={() => window.open('/?mapa', 'central-mapa')}>Abrir mapa en otra ventana</button><MapView live={live} focus={focus} pick={tab === 'ops' ? point : null} dropoff={tab === 'ops' ? dropoff : null} onPick={mapPick ? (p) => { if (!mapPick(p)) setMapPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        {(!mapAway || marking) && <div className="map">
+          {mapAway
+            ? <button type="button" className="open-map" onClick={() => { setPicking(false); setMapPick(null); }}>Cancelar marcado</button>
+            : <button type="button" className="open-map" onClick={() => { setFocus(null); setMapWin(window.open('/?mapa', 'central-mapa')); }}>Abrir mapa en otra ventana</button>}
+          <MapView live={live} focus={focus} pick={tab === 'ops' ? point : null} dropoff={tab === 'ops' ? dropoff : null} onPick={mapPick ? (p) => { if (!mapPick(p)) setMapPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} />
+        </div>}
         <aside className="panels">
           {session()?.role === 'admin' && (
             <nav>
@@ -82,14 +90,18 @@ function Console() {
           )}
           {tab === 'admin' && <Admin onPickRequest={requestMapPick} />}
           {/* siempre montado: la alarma, el outbox y los mensajes siguen mientras se administra */}
-          <div hidden={tab !== 'ops'}>
-            <Radio live={live} now={now} online={status === 'online'} />
-            <OrderForm pick={pick} onPickRequest={() => { setMapPick(null); setPicking(true); }} onPickClear={() => { setPick(null); setPicking(false); setMapPick(null); }} onPickDropoff={(h) => { setPicking(false); requestMapPick(h); }} online={status === 'online'} onPoint={setPoint} onDropoff={setDropoff} />
-            <Orders live={live} now={now} />
-            <Finished live={live} now={now} />
-            <Messages live={live} online={status === 'online'} />
-            <Sanctions live={live} now={now} />
-            <Shift />
+          <div className="ops" hidden={tab !== 'ops'}>
+            <div>
+              <Radio live={live} now={now} online={status === 'online'} />
+              <OrderForm pick={pick} onPickRequest={() => { setMapPick(null); setPicking(true); }} onPickClear={() => { setPick(null); setPicking(false); setMapPick(null); }} onPickDropoff={(h) => { setPicking(false); requestMapPick(h); }} online={status === 'online'} onPoint={setPoint} onDropoff={setDropoff} />
+            </div>
+            <div>
+              <Orders live={live} now={now} />
+              <Finished live={live} now={now} />
+              <Messages live={live} online={status === 'online'} />
+              <Sanctions live={live} now={now} />
+              <Shift />
+            </div>
           </div>
         </aside>
       </main>
