@@ -7,6 +7,8 @@ Aprobado por el usuario el 2026-12-23: "Lo calcula el sistema con el recorrido r
 - Recorrido: los puntos GPS desde "Pasajero a bordo" hasta "Finalizar viaje", con la misma tarifa (`fareFor`).
 - El chofer ve "Viaje finalizado", el importe y la forma de pago hasta tocar "Listo". Si es prepago: "Ya está pago: no cobrar".
 
+- La consola suma "Últimos finalizados" (cerrado por defecto): los últimos 20 viajes con estimado y final. **[a confirmar]** Lo agregué yo: sin eso, la central no tenía dónde ver el importe que vale.
+
 ## Reglas de medición (decisión mía)
 - Un punto suma sólo si está a 20 m o más del último que sumó: el GPS "baila" con el auto parado.
 - Un salto a más de 40 m/s (144 km/h) se descarta: es un error del GPS.
@@ -19,4 +21,4 @@ Aprobado por el usuario el 2026-12-23: "Lo calcula el sistema con el recorrido r
 - Ajustar todo el recorrido a las calles (OSRM match): más exacto en las esquinas, pero depende de OSRM en cada viaje.
 
 ## Fuera de alcance
-Mostrar en la consola los viajes finalizados con su importe; tiempo de espera; corregir el importe a mano.
+Total recaudado por turno; tiempo de espera; corregir el importe a mano.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, Offline, login, session } from './api';
 import { Admin, type PickRequest } from './Admin';
 import type { LatLon } from '@central/core';
+import { Finished } from './Finished';
 import { MapOnly } from './MapOnly';
 import { MapView } from './MapView';
 import { OrderForm } from './OrderForm';
@@ -82,6 +83,7 @@ function Console() {
             <Radio live={live} now={now} online={status === 'online'} />
             <OrderForm pick={pick} onPickRequest={() => { setMapPick(null); setPicking(true); }} onPickClear={() => { setPick(null); setPicking(false); setMapPick(null); }} onPickDropoff={(h) => { setPicking(false); requestMapPick(h); }} online={status === 'online'} onPoint={setPoint} onDropoff={setDropoff} />
             <Orders live={live} now={now} />
+            <Finished live={live} now={now} />
             <Messages live={live} online={status === 'online'} />
             <Sanctions live={live} now={now} />
             <Shift />

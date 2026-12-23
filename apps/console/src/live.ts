@@ -4,6 +4,7 @@ import type { Wire } from './api';
 export interface Live {
   moviles: Record<string, Wire<MovilView>>;
   orders: Record<string, Wire<Order>>;
+  finished: Record<string, Wire<Order>>; // últimas 12 h al conectar, más los que terminan después
   queue: Wire<QueueEntry>[];
   sanctions: Record<string, Wire<Sanction>>;
   messages: MessageView[];
@@ -11,7 +12,7 @@ export interface Live {
   warnings: string[];
 }
 
-export const EMPTY: Live = { moviles: {}, orders: {}, queue: [], sanctions: {}, messages: [], queueConfirm: null, warnings: [] };
+export const EMPTY: Live = { moviles: {}, orders: {}, finished: {}, queue: [], sanctions: {}, messages: [], queueConfirm: null, warnings: [] };
 
 const byKey = <T,>(xs: T[], key: (x: T) => string): Record<string, T> => Object.fromEntries(xs.map((x) => [key(x), x]));
 const without = <T,>(r: Record<string, T>, k: string): Record<string, T> => {
@@ -24,11 +25,11 @@ const live = (o: Wire<Order>) => o.status !== 'finished' && o.status !== 'cancel
 export function apply(s: Live, m: Wire<ToOperator>): Live {
   switch (m.t) {
     case 'snapshot':
-      return { ...s, moviles: byKey(m.moviles, (x) => x.driverId), orders: byKey(m.orders.filter(live), (x) => x.id), queue: m.queue, sanctions: byKey(m.sanctions, (x) => x.id) };
+      return { ...s, moviles: byKey(m.moviles, (x) => x.driverId), orders: byKey(m.orders.filter(live), (x) => x.id), finished: byKey(m.orders.filter((o) => o.status === 'finished'), (x) => x.id), queue: m.queue, sanctions: byKey(m.sanctions, (x) => x.id) };
     case 'order':
       return live(m.order)
         ? { ...s, orders: { ...s.orders, [m.order.id]: m.order } }
-        : { ...s, orders: without(s.orders, m.order.id) };
+        : { ...s, orders: without(s.orders, m.order.id), finished: m.order.status === 'finished' ? { ...s.finished, [m.order.id]: m.order } : s.finished };
     case 'movil':
       return { ...s, moviles: { ...s.moviles, [m.movil.driverId]: m.movil } };
     case 'movil_gone':

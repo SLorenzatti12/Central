@@ -179,7 +179,7 @@ export class Dispatcher {
       if (track[0]!.at.getTime() - from.getTime() > TRACK_GAP_MS) track.unshift({ ...order.pickup, at: from });
       const { meters, gaps } = measureTrack(track);
       const byStreet = await Promise.all(gaps.map(async ([a, b]) => (await this.d.eta.etas([{ id: 'gap', pos: a }], b)).distM?.get('gap') ?? metersBetween(a, b)));
-      return fareFor(byStreet.reduce((s, m) => s + m, meters), await getConfig(this.d.sql));
+      return fareFor(Math.round(byStreet.reduce((s, m) => s + m, meters)), await getConfig(this.d.sql));
     } catch (e) { this.warn(`importe final sin calcular para ${order.id}`, e); return null; }
   }
 
