@@ -103,8 +103,8 @@ describe('admin', () => {
 
   it('partially invalid config PUT changes nothing', async () => {
     expect((await call('PUT', '/admin/config', adm, { offerTimeoutSec: 90, scheduledLeadMin: 999 })).statusCode).toBe(400);
-    expect((await call('GET', '/admin/config', adm)).json().offerTimeoutSec).toBe(60);
-    expect(app.getConfig().offerTimeoutSec).toBe(60);
+    expect((await call('GET', '/admin/config', adm)).json().offerTimeoutSec).toBe(15);
+    expect(app.getConfig().offerTimeoutSec).toBe(15);
   });
 
   it('GET /central-zone responde a operadores', async () => {

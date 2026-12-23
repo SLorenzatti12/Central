@@ -52,6 +52,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
 - En simulación, los pedidos del simulador muestran "admin" como operador (el simulador entra como admin).
+- La oferta al chofer vence a los 15 s (pedido del usuario, 2026-12-23). Se cambia en Admin → "Segundos de oferta" (mínimo 15).
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
@@ -68,7 +69,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - sin conexión, el cambio de la nota no se guarda.
 - **Grupo 4 (zonas y tarifa):**
   - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
-  - Importe (dato del usuario, de memoria, a confirmar): bajada de bandera $2200 y $1100 por cuadra. Falta: ¿cuántos metros es una cuadra para el cálculo? ¿Hay mínimo o tarifa nocturna? ¿Las zonas cambian el precio?
+  - Tarifa (respondida 2026-12-23): bajada de bandera $2200 + $1100 por cuadra de 100 m; la cuadra empezada se cobra al 70% (valor provisorio); mínimo = bajada de bandera; sin tarifa nocturna; las zonas no cambian el precio.
 
 ## Próximo paso
 Probar el panel de radio con micrófono real. Con las zonas y el resto de la tarifa, diseñar el Grupo 4.

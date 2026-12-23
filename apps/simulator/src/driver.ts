@@ -111,8 +111,8 @@ export class SimDriver {
     this.offered.set(orderId, pickup);
     const { accept, reject } = this.o.behavior;
     const roll = this.o.rng();
-    if (roll < accept) this.after(3000 + this.o.rng() * 17_000, () => void this.accept(orderId));
-    else if (roll < accept + reject) this.after(3000 + this.o.rng() * 17_000, () => this.send({ t: 'offer_reply', orderId, accept: false }));
+    if (roll < accept) this.after(3000 + this.o.rng() * 9_000, () => void this.accept(orderId));
+    else if (roll < accept + reject) this.after(3000 + this.o.rng() * 9_000, () => this.send({ t: 'offer_reply', orderId, accept: false }));
     // else: no responde, el servidor vence la oferta
   }
 
