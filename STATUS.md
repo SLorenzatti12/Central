@@ -22,7 +22,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - Nota fija por cliente: tabla `client_notes`, migración 005.
   - Prioridad: `orders.priority`; el pedido va primero en la tabla con la marca "PRIORIDAD".
   - Cantidad de móviles: de 1 a 5, se cargan N pedidos.
-  - Diseño: `docs/superpowers/specs/2026-12-22-paridad-grupo2-carga-pedido-design.md`. El usuario todavía no revisó las decisiones **[a confirmar]**.
+  - Diseño: `docs/superpowers/specs/2026-12-22-paridad-grupo2-carga-pedido-design.md`. Decisiones confirmadas por el usuario el 2026-12-23.
   - También quedaron andando `corepack pnpm test` desde la raíz y el `dev` del servidor con `.env` (necesita Node >= 22.9).
 - **Estética de la consola.** Mergeada en el PR #5 (`32961cb`). Es sólo CSS: paleta asfalto `#22303c` con ámbar `#e8a317`, encabezados fijos, formulario en columnas y login nuevo. Los colores de estado no cambiaron.
 - **"Sin candidatos" explicado.** Mergeado en el PR #6 (`534914d`).
@@ -70,6 +70,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 
 ## Decisiones vigentes
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
+- Carga de pedido (usuario, 2026-12-23): la nota fija se suma a la observación; la prioridad no cambia a qué móvil se ofrece; pedir N móviles crea N pedidos; sin conexión, el cambio de la nota no se guarda.
 - Importe: por ley, cada auto lleva una tickera con odómetro y **se cobra lo que ella marca** (usuario, 2026-12-23). El nuestro es un estimado, para contestar cuánto saldría un viaje.
   - Al finalizar, el chofer ve "Cobrá lo que marca la tickera". El cálculo por GPS queda sólo en Finalizados, como "Según GPS".
 - Consola: jornadas de 8 h o más; colores de poco brillo, nada que titile sin parar y sin pitidos (usuario, 2026-12-23). El despacho manual avisa sólo a la vista.
@@ -84,16 +85,8 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 
 ## Pendientes antes de producción
 - GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s. La alarma silenciosa y el "Según GPS" también dependen de esto.
-- La prioridad no cambia a quién se le ofrece el viaje. Si tiene que ganar móviles, es un cambio aparte en el despacho.
 - La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
-
-## Preguntas para el usuario (necesarias para seguir)
-- **Grupo 2:** ¿confirmás las decisiones **[a confirmar]** del diseño (PR #4)? Son:
-  - la nota fija se suma a la observación;
-  - la prioridad no cambia a qué móvil se ofrece;
-  - la cantidad se resuelve como N pedidos;
-  - sin conexión, el cambio de la nota no se guarda.
 
 ## Próximo paso
 Probar en el iPhone: punto de alarma, cartel e importe opcional al finalizar, oferta de 15 s y radio con micrófono real.
