@@ -8,7 +8,7 @@ const d = (h: number) => new Date(from.getTime() + h * 3_600_000);
 const mk = (p: Partial<Order> = {}): Order => ({
   id: 'o', status: 'finished', address: 'x', pickup: { lat: 0, lon: 0 }, observation: null, filters: [],
   payment: 'cash', prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: null,
-  offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, createdAt: d(1), finishedAt: d(2), cancelReason: null, cancelledAt: null, ...p,
+  offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, createdAt: d(1), finishedAt: d(2), cancelReason: null, cancelledAt: null, ...p,
 });
 
 describe('summarizeShift', () => {

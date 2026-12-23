@@ -59,6 +59,45 @@ describe('orders api', () => {
     expect((await call('POST', '/orders', base)).json().priority).toBe(false);
   });
 
+  describe('importe', () => {
+    const dropoff = { lat: -31.44, lon: -62.09 };
+    const eta = (r: object) => vi.spyOn(app.deps.eta, 'etas').mockResolvedValue({ etaSec: new Map(), degraded: false, ...r } as never);
+    const scheduled = { ...base, scheduledAt: '2026-01-01T13:00:00Z' };
+
+    it('POST /fare devuelve importe y distancia por calle; exige operador', async () => {
+      const spy = eta({ distM: new Map([['trip', 350]]) });
+      const r = await call('POST', '/fare', { pickup: base.pickup, dropoff });
+      expect(r.json()).toEqual({ fare: 6270, distanceM: 350 });
+      expect(spy).toHaveBeenCalledWith([{ id: 'trip', pos: base.pickup }], dropoff);
+      expect((await app.inject({ method: 'POST', url: '/fare', payload: { pickup: base.pickup, dropoff } })).statusCode).toBe(401);
+    });
+
+    it('el pedido guarda destino e importe, y no cambia al cambiar la tarifa', async () => {
+      eta({ distM: new Map([['trip', 350]]) });
+      const r = await call('POST', '/orders', { ...scheduled, destination: ' Terminal ', dropoff });
+      expect(r.json()).toMatchObject({ destination: 'Terminal', dropoff, fare: 6270 });
+      app.deps.config.current = { ...app.getConfig(), fareBase: 5000 };
+      expect(await getOrder(sql, r.json().id)).toMatchObject({ destination: 'Terminal', dropoff, fare: 6270 });
+      expect((await call('POST', '/fare', { pickup: base.pickup, dropoff })).json().fare).toBe(9070);
+    });
+
+    it('sin distancia confiable el pedido se crea igual, sin importe', async () => {
+      eta({ degraded: true });
+      expect((await call('POST', '/orders', { ...scheduled, dropoff })).json()).toMatchObject({ dropoff, fare: null });
+      vi.spyOn(app.deps.eta, 'etas').mockRejectedValue(new Error('x'));
+      expect((await call('POST', '/orders', { ...scheduled, dropoff })).json()).toMatchObject({ status: 'scheduled', fare: null });
+      const spy = eta({ distM: new Map([['trip', 350]]) });
+      expect((await call('POST', '/orders', { ...scheduled, dropoff: { lat: -31.4, lon: -64.2 } })).json().fare).toBeNull(); // otra ciudad
+      expect((await call('POST', '/orders', { ...scheduled, destination: 'Terminal' })).json()).toMatchObject({ destination: 'Terminal', dropoff: null, fare: null });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('ignora un importe mandado por el cliente', async () => {
+      const r = await call('POST', '/orders', { ...scheduled, fare: 1 });
+      expect(r.statusCode === 400 || r.json().fare === null).toBe(true);
+    });
+  });
+
   it('pushes a new scheduled order to operators', async () => {
     const spy = vi.spyOn(app.hub, 'toOperators');
     const r = await call('POST', '/orders', { ...base, scheduledAt: '2026-01-01T13:00:00Z' });

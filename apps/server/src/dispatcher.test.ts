@@ -25,7 +25,7 @@ let n = 0;
 const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: 1, lon: 5 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
-  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
   createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const order = async (p: Partial<Order> = {}) => { const o = mk(p); await insertOrder(sql, o, 'op1'); return o; };

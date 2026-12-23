@@ -7,3 +7,4 @@ export * from './dispatch.js';
 export * from './schedule.js';
 export * from './shift.js';
 export * from './protocol.js';
+export * from './fare.js';

@@ -41,7 +41,7 @@ describe('GET /driver/me', () => {
   it('con un pedido en en_route devuelve el viaje', async () => {
     await insertOrder(sql, {
       id: 'o1', status: 'en_route', address: 'Mitre 100', pickup: { lat: -31.43, lon: -62.08 }, observation: 'timbre', filters: [], payment: 'cash',
-      prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: 'd1', offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false,
+      prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: 'd1', offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
       createdAt: NOW, finishedAt: null, cancelReason: null, cancelledAt: null,
     }, 'op1');
     const r = await me(dr);

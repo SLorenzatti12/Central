@@ -10,6 +10,7 @@ export interface Order {
   channel: Channel; phone: string | null; scheduledAt: Date | null;
   driverId: string | null; offerDeadline: Date | null; everManual: boolean;
   distanceM: number | null; startedAt: Date | null; createdByName: string | null; priority: boolean;
+  destination: string | null; dropoff: LatLon | null; fare: number | null; // fare: pesos, estimado al crear
   createdAt: Date; finishedAt: Date | null; cancelReason: string | null; cancelledAt: Date | null;
 }
 
@@ -25,12 +26,14 @@ export type OrderEvent =
 export interface DispatchConfig {
   offerTimeoutSec: number; scheduledLeadMin: number; signalLostAfterSec: number;
   autoSanctionThreshold: number; autoSanctionWindowMin: number; autoSanctionDurationMin: number;
+  fareBase: number; fareBlock: number; farePartialPct: number;
   centralZone: LatLon[];
 }
 
 export const DEFAULT_CONFIG: DispatchConfig = {
   offerTimeoutSec: 15, scheduledLeadMin: 15, signalLostAfterSec: 45,
   autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 15,
+  fareBase: 2200, fareBlock: 1100, farePartialPct: 70,
   centralZone: [],
 };
 
