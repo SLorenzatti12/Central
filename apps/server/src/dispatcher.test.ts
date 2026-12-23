@@ -4,6 +4,7 @@ import type { LatLon, Order, ToDriver, ToOperator } from '@central/core';
 import { createDb } from './db.js';
 import { migrate } from './migrate.js';
 import { buildApp } from './app.js';
+import { insertFix } from './repos/fixes.js';
 import { getConfig, saveConfig } from './repos/config.js';
 import { getOrder, insertOrder } from './repos/orders.js';
 import { Conflict, Dispatcher } from './dispatcher.js';
@@ -25,7 +26,7 @@ let n = 0;
 const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: 1, lon: 5 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
-  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null,
   createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const order = async (p: Partial<Order> = {}) => { const o = mk(p); await insertOrder(sql, o, 'op1'); return o; };
@@ -47,7 +48,7 @@ beforeAll(async () => {
   app.hub.toOperators = m => { toOps.push(m); to(m); };
 });
 beforeEach(async () => {
-  await sql`truncate orders, order_events, sanctions, rejections, config`;
+  await sql`truncate orders, order_events, sanctions, rejections, config, fixes`;
   await saveConfig(sql, { centralZone: [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }, { lat: 1, lon: 0 }] });
   app.deps.config.current = await getConfig(sql);
   for (const m of app.fleet.list()) app.fleet.remove(m.driverId);
@@ -172,7 +173,7 @@ describe('dispatcher', () => {
 
   it('destino e importe van recién al aceptar, no en la oferta', async () => {
     movil('d1', { lat: 0.5, lon: 5 });
-    const dest = { destination: 'Terminal', dropoff: { lat: 2, lon: 5 }, fare: 6270, prepaid: true };
+    const dest = { destination: 'Terminal', dropoff: { lat: 2, lon: 5 }, fare: 6270, finalFare: null, prepaid: true };
     const o = await order(dest);
     await d.dispatch(o.id);
     for (const k of Object.keys(dest)) expect(offersTo('d1')[0]).not.toHaveProperty(k);
@@ -310,7 +311,43 @@ describe('dispatcher', () => {
     await d.trip('d1', o.id, 'finish');
     expect(await status(o.id)).toBe('finished');
     expect(app.fleet.get('d1')!.state).toBe('free');
-    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished', destination: null, dropoff: null, fare: null, prepaid: false }]);
+    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished', destination: null, dropoff: null, fare: null, finalFare: null, prepaid: false }]);
+  });
+
+  describe('importe final', () => {
+    // Viaje con el pasajero a bordo desde T0 y los puntos dados (segundos, metros hacia el norte del origen).
+    const M = 1 / 111_195;
+    const finish = async (pts: [number, number][], etas: EtaProvider['etas'] = eta.etas) => {
+      const dd = new Dispatcher({ sql, fleet: app.fleet, hub: app.hub, eta: { etas }, now: () => now });
+      const o = await order({ status: 'en_route', driverId: 'd1', fare: 9999 });
+      await dd.trip('d1', o.id, 'pickup');
+      for (const [sec, m] of pts) await insertFix(sql, { driverId: 'd1', vehicleId: 'v1', at: at(sec), lat: 1 + m * M, lon: 5 });
+      now = at(600);
+      await dd.trip('d1', o.id, 'finish');
+      return (await getOrder(sql, o.id))!;
+    };
+    const street = (m: number): EtaProvider['etas'] => async from => ({ etaSec: new Map(), distM: new Map(from.map(f => [f.id, m])), degraded: false });
+
+    it('sale del recorrido, no del estimado, y le llega al chofer', async () => {
+      const o = await finish([[1, 0], [11, 110], [21, 230], [31, 350.5]]); // 3 cuadras y media: 2200 + 3,7 × 1100
+      expect(o).toMatchObject({ status: 'finished', fare: 9999, finalFare: 6270 });
+      expect(toDrv.at(-1)![1]).toMatchObject({ t: 'trip_state', status: 'finished', finalFare: 6270 });
+    });
+    it('un corte se completa por calle', async () => {
+      expect((await finish([[1, 0], [301, 100]], street(1000))).finalFare).toBe(2200 + 10 * 1100);
+    });
+    it('un corte sin OSRM se mide en línea recta', async () => {
+      expect((await finish([[1, 0], [301, 250]], async () => ({ etaSec: new Map(), degraded: true }))).finalFare).toBe(Math.round(2200 + 2.7 * 1100));
+    });
+    it('un corte al empezar cuenta desde el origen del pedido', async () => {
+      expect((await finish([[300, 500]], street(700))).finalFare).toBe(2200 + 7 * 1100);
+    });
+    it('sin puntos queda sin importe final', async () => {
+      expect(await finish([])).toMatchObject({ status: 'finished', finalFare: null });
+    });
+    it('un error al calcular no impide finalizar', async () => {
+      expect(await finish([[1, 0], [301, 100]], async () => { throw new Error('x'); })).toMatchObject({ status: 'finished', finalFare: null });
+    });
   });
 
   it('cancel with pending offer closes it', async () => {

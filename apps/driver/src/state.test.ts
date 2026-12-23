@@ -3,8 +3,8 @@ import type { MessageView, Trip } from '@central/core';
 import { INITIAL, reduce, type Offer } from './state';
 
 const offer: Offer = { t: 'offer', orderId: 'o1', address: 'Calle 1', pickup: { lat: 1, lon: 2 }, observation: 'timbre', payment: 'cash', scheduledAt: null, deadline: '2026-01-01T00:00:10Z' };
-const trip: Trip = { orderId: 'o1', status: 'assigned', address: 'Calle 1', pickup: { lat: 1, lon: 2 }, observation: 'timbre', payment: 'cash', scheduledAt: null, destination: 'Terminal', dropoff: { lat: 3, lon: 4 }, fare: 6270, prepaid: false };
-const dest = { destination: 'Terminal', dropoff: { lat: 3, lon: 4 }, fare: 6270, prepaid: false };
+const trip: Trip = { orderId: 'o1', status: 'assigned', address: 'Calle 1', pickup: { lat: 1, lon: 2 }, observation: 'timbre', payment: 'cash', scheduledAt: null, destination: 'Terminal', dropoff: { lat: 3, lon: 4 }, fare: 6270, finalFare: null, prepaid: false };
+const dest = { destination: 'Terminal', dropoff: { lat: 3, lon: 4 }, fare: 6270, finalFare: null, prepaid: false };
 const msg = (id: string, at: string): MessageView => ({ id, from: 'c', to: 'd', text: id, audioUrl: null, at });
 const srv = (s: typeof INITIAL, m: Parameters<typeof reduce>[1] extends infer A ? A extends { t: 'server'; msg: infer M } ? M : never : never) => reduce(s, { t: 'server', msg: m });
 const withOffer = { ...INITIAL, note: 'x', pending: true };
@@ -48,8 +48,9 @@ describe('reduce', () => {
   });
 
   it('trip_state finished libera al chofer', () => {
-    const s = srv({ ...INITIAL, trip, pending: true }, { t: 'trip_state', orderId: 'o1', status: 'finished', ...dest });
-    expect(s).toMatchObject({ trip: null, free: true, pending: false });
+    const s = srv({ ...INITIAL, trip, pending: true }, { t: 'trip_state', orderId: 'o1', status: 'finished', ...dest, finalFare: 7370 });
+    expect(s).toMatchObject({ trip: null, free: true, pending: false, done: { address: 'Calle 1', fare: 6270, finalFare: 7370 } });
+    expect(reduce(s, { t: 'clearDone' }).done).toBeNull();
   });
 
   it('trip_state cancelled libera y avisa', () => {

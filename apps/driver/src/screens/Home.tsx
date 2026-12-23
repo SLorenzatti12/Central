@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapWeb } from '../MapWeb';
-import { fareLabel, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
+import { fareLabel, finalLabel, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
 import { Messages } from './Messages';
 import { Offer } from './Offer';
 import type { useDriver } from '../useDriver';
@@ -64,6 +64,16 @@ export function Home({ d }: { d: Driver }) {
               <Text style={styles.tripBtnText}>{step.label}</Text>
             </Pressable>
           )}
+        </View>
+      )}
+      {s.done && (
+        <View style={styles.trip}>
+          <Text style={styles.tripStatus}>Viaje finalizado</Text>
+          <Text style={styles.tripAddress}>{finalLabel(s.done)}</Text>
+          {!s.done.prepaid && <Text style={styles.tripLine}>{paymentLabel(s.done.payment)}</Text>}
+          <Pressable style={styles.tripBtn} onPress={() => d.dispatch({ t: 'clearDone' })}>
+            <Text style={styles.tripBtnText}>Listo</Text>
+          </Pressable>
         </View>
       )}
       <View style={styles.map}>

@@ -15,7 +15,7 @@ class FakeWs implements WsLike {
   drop(code: number) { this.onclose?.({ code }); }
 }
 
-const dest = { destination: null, dropoff: null, fare: null, prepaid: false };
+const dest = { destination: null, dropoff: null, fare: null, finalFare: null, prepaid: false };
 const trip = { orderId: 'o1', status: 'assigned', address: 'a', pickup: { lat: 1, lon: 2 }, observation: null, payment: 'cash', scheduledAt: null };
 
 function setup(over: { fix?: { lat: number; lon: number } | null; free?: boolean; last?: string | null } = {}) {

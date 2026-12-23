@@ -1,18 +1,10 @@
-import type { LatLon } from '@central/core';
+import { metersBetween, type LatLon } from '@central/core';
 
 export interface EtaProvider {
   etas(from: { id: string; pos: LatLon }[], to: LatLon): Promise<{ etaSec: Map<string, number>; distM?: Map<string, number>; degraded: boolean }>;
 }
 
 const SPEED_MPS = 8.33;
-
-function haversineMeters(a: LatLon, b: LatLon): number {
-  const rad = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * rad;
-  const dLon = (b.lon - a.lon) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
-}
 
 export function createOsrmEta(baseUrl: string, fetchImpl: typeof fetch = fetch, timeoutMs = 2000): EtaProvider {
   const base = baseUrl.replace(/\/$/, '');
@@ -42,7 +34,7 @@ export function createOsrmEta(baseUrl: string, fetchImpl: typeof fetch = fetch, 
         console.warn(`OSRM no disponible, usando distancia: ${e instanceof Error ? e.message : e}`);
         // shortcut: el fallback ignora calles (haversine a 30 km/h); sólo para que nunca se trabe un pedido si OSRM cae. Si OSRM cae seguido, monitorearlo y alertar.
         etaSec.clear();
-        for (const f of from) etaSec.set(f.id, haversineMeters(f.pos, to) / SPEED_MPS);
+        for (const f of from) etaSec.set(f.id, metersBetween(f.pos, to) / SPEED_MPS);
         return { etaSec, degraded: true };
       }
     },

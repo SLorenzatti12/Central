@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageView } from '@central/core';
-import { fareLabel, nextStep, paymentLabel, secondsLeft, shouldSendFix, unread } from './rules';
+import { fareLabel, finalLabel, nextStep, paymentLabel, secondsLeft, shouldSendFix, unread } from './rules';
 
 const last = { lat: -31.43, lon: -62.08, at: 1_000_000 };
 
@@ -45,6 +45,19 @@ describe('fareLabel', () => {
   });
   it('sin importe no muestra nada', () => {
     expect(fareLabel({ fare: null, prepaid: false })).toBeNull();
+  });
+});
+
+describe('finalLabel', () => {
+  it('cobra el final, no el estimado', () => {
+    expect(finalLabel({ fare: 6270, finalFare: 7370, prepaid: false })).toBe('$ 7.370');
+  });
+  it('prepago no se cobra', () => {
+    expect(finalLabel({ fare: 6270, finalFare: 7370, prepaid: true })).toBe('Ya está pago: no cobrar');
+  });
+  it('sin final usa el estimado; sin nada, manda a la central', () => {
+    expect(finalLabel({ fare: 6270, finalFare: null, prepaid: false })).toBe('Importe estimado: $ 6.270');
+    expect(finalLabel({ fare: null, finalFare: null, prepaid: false })).toBe('Importe sin calcular: consultá a la central');
   });
 });
 

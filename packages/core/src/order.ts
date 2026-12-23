@@ -34,7 +34,7 @@ export function applyEvent(order: Order, ev: OrderEvent, now: Date): Order {
     case 'pickup':
       return s === 'en_route' ? { ...order, status: 'on_board' } : bad();
     case 'finish':
-      return s === 'on_board' ? { ...order, status: 'finished', finishedAt: now } : bad();
+      return s === 'on_board' ? { ...order, status: 'finished', finishedAt: now, finalFare: ev.finalFare } : bad();
     case 'cancel':
       if (!CANCELLABLE.includes(s)) return bad();
       if (!ev.reason.trim()) return bad('motivo obligatorio');

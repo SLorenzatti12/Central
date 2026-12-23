@@ -6,7 +6,7 @@ const now = new Date('2026-01-01T12:00:00Z');
 const mkOrder = (p: Partial<Order> = {}): Order => ({
   id: 'o1', status: 'pending', address: 'X 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone',
-  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
+  phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null,
   createdAt: now, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 const deadline = new Date(now.getTime() + 60_000);
@@ -31,7 +31,7 @@ describe('applyEvent', () => {
     const t = new Date('2026-01-01T12:05:00Z');
     const en = applyEvent(a, { type: 'start_route' }, t);
     expect(en.startedAt).toEqual(t);
-    const done = applyEvent(applyEvent(en, { type: 'pickup' }, now), { type: 'finish' }, now);
+    const done = applyEvent(applyEvent(en, { type: 'pickup' }, now), { type: 'finish', finalFare: 6270 }, now);
     expect(done).toMatchObject({ distanceM: 900, startedAt: t });
   });
   it('accept by offered driver before deadline assigns', () => {
@@ -55,7 +55,8 @@ describe('applyEvent', () => {
   });
   it('trip lifecycle reaches finished with finishedAt', () => {
     let o = mkOrder({ status: 'assigned', driverId: 'd1' });
-    for (const type of ['start_route', 'pickup', 'finish'] as const) o = applyEvent(o, { type }, now);
+    for (const type of ['start_route', 'pickup', 'finish'] as const) o = applyEvent(o, { type, finalFare: 6270 }, now);
+    expect(o.finalFare).toBe(6270);
     expect(o.status).toBe('finished');
     expect(o.finishedAt).toEqual(now);
   });

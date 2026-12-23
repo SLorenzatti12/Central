@@ -31,6 +31,10 @@ const money = (n: number) => `$ ${String(n).replace(/\B(?=(\d{3})+$)/g, '.')}`;
 export const fareLabel = ({ fare, prepaid }: Pick<Trip, 'fare' | 'prepaid'>): string | null =>
   prepaid ? 'Ya está pago: no cobrar' : fare === null ? null : `Importe estimado: ${money(fare)}`;
 
+/** Lo que se cobra al terminar: el final; si no se pudo calcular, el estimado dicho como tal. */
+export const finalLabel = (t: Pick<Trip, 'fare' | 'finalFare' | 'prepaid'>): string =>
+  t.finalFare !== null && !t.prepaid ? money(t.finalFare) : fareLabel(t) ?? 'Importe sin calcular: consultá a la central';
+
 const STEPS: Partial<Record<OrderStatus, { step: 'start_route' | 'pickup' | 'finish'; label: string }>> = {
   assigned: { step: 'start_route', label: 'Voy en camino' },
   en_route: { step: 'pickup', label: 'Pasajero a bordo' },

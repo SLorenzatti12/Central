@@ -9,7 +9,7 @@ const sql = createDb(process.env.TEST_DATABASE_URL ?? 'postgres://remiseria:remi
 const osm = (names: string[]) => vi.fn(async () => new Response(JSON.stringify(names.map((n, i) => ({ display_name: n, lat: `-31.4${i}`, lon: '-62.08' })))));
 const ord = (id: string, address: string): Order => ({
   id, status: 'finished', address, pickup: { lat: -31.43, lon: -62.08 }, observation: null, filters: [], payment: 'cash', prepaid: false,
-  channel: 'phone', phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
+  channel: 'phone', phone: null, scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null,
   createdAt: new Date('2026-01-01T00:00:00Z'), finishedAt: null, cancelReason: null, cancelledAt: null,
 });
 

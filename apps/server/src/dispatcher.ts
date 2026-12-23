@@ -1,10 +1,11 @@
-import { decideDispatch, eligible, isSanctioned, needsAutoSanction, type DispatchConfig, type Order, type Sanction } from '@central/core';
+import { TRACK_GAP_MS, decideDispatch, eligible, fareFor, isSanctioned, measureTrack, metersBetween, needsAutoSanction, type DispatchConfig, type Order, type Sanction } from '@central/core';
 import type { Sql } from './db.js';
 import type { EtaProvider } from './eta.js';
 import type { Fleet } from './fleet.js';
 import { offerMsg, tripMsg, type Hub } from './hub.js';
 import { getConfig } from './repos/config.js';
-import { StaleOrder, dueScheduled, expiredOffers, getOrder, stalePending, transitionOrder } from './repos/orders.js';
+import { fixesBetween } from './repos/fixes.js';
+import { StaleOrder, dueScheduled, expiredOffers, getOrder, orderEvents, stalePending, transitionOrder } from './repos/orders.js';
 import { activeSanctions, insertSanction, lastAutoSanctionFrom, recordRejection, rejectionsSince } from './repos/sanctions.js';
 
 declare module 'fastify' {
@@ -161,10 +162,25 @@ export class Dispatcher {
   async trip(driverId: string, orderId: string, step: 'start_route' | 'pickup' | 'finish'): Promise<void> {
     const cur = await getOrder(this.d.sql, orderId);
     if (!cur || cur.driverId !== driverId) { this.warn(`trip ${step} de ${driverId} ignorado: ${orderId} no es suyo`); return; }
-    const o = await this.transition(orderId, { type: step }, driverId);
+    const ev = step === 'finish' ? { type: step, finalFare: cur.status === 'on_board' ? await this.finalFare(cur, driverId) : null } : { type: step };
+    const o = await this.transition(orderId, ev, driverId);
     if (!o) return;
     if (step !== 'pickup') this.d.hub.pushMovil(driverId, this.d.fleet.setState(driverId, step === 'finish' ? 'free' : 'busy', this.d.now()));
     this.d.hub.toDriver(driverId, tripMsg(o));
+  }
+
+  /** Importe por el recorrido con el pasajero a bordo; los cortes de GPS se miden por calle. Sin datos o con error, null: nunca impide finalizar. */
+  private async finalFare(order: Order, driverId: string): Promise<number | null> {
+    try {
+      const from = (await orderEvents(this.d.sql, order.id)).filter(e => e.event.type === 'pickup').at(-1)?.at;
+      if (!from) return null;
+      const track = (await fixesBetween(this.d.sql, driverId, from, this.d.now())).map(f => ({ ...f, at: new Date(f.at) }));
+      if (!track.length) return null;
+      if (track[0]!.at.getTime() - from.getTime() > TRACK_GAP_MS) track.unshift({ ...order.pickup, at: from });
+      const { meters, gaps } = measureTrack(track);
+      const byStreet = await Promise.all(gaps.map(async ([a, b]) => (await this.d.eta.etas([{ id: 'gap', pos: a }], b)).distM?.get('gap') ?? metersBetween(a, b)));
+      return fareFor(byStreet.reduce((s, m) => s + m, meters), await getConfig(this.d.sql));
+    } catch (e) { this.warn(`importe final sin calcular para ${order.id}`, e); return null; }
   }
 
   /** Lanza StaleOrder si el pedido no se puede cancelar (la ruta responde 409). */

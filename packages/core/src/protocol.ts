@@ -9,7 +9,7 @@ export type DriverMsg =
   | { t: 'trip'; orderId: string; step: 'start_route' | 'pickup' | 'finish' };
 
 /** Lo que el chofer ve recién al aceptar; la oferta no lo lleva, para que no rechace por destino o importe. */
-export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'prepaid'>;
+export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'finalFare' | 'prepaid'>;
 
 // servidor → chofer
 export type ToDriver =
