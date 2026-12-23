@@ -44,20 +44,6 @@ export function waitLabel(createdAt: string, now: Date): string {
   return h > 0 ? `${h}:${p2(m)}:${p2(s % 60)}` : `${m}:${p2(s % 60)}`;
 }
 
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    osc.frequency.value = 880;
-    osc.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.2);
-    osc.onended = () => void ctx.close();
-  } catch {
-    // sin audio o bloqueado por el navegador: queda la alarma visual
-  }
-}
-
 function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: boolean }) {
   const [panel, setPanel] = useState<'assign' | 'cancel' | 'history' | null>(null);
   const [cands, setCands] = useState<Candidates | null>(null);
@@ -145,17 +131,10 @@ function Table({ orders, live, now, manual }: { orders: O[]; live: Live; now: Da
 }
 
 export function Orders({ live, now }: { live: Live; now: Date }) {
-  const [silencedUntil, setSilencedUntil] = useState(0);
   const all = Object.values(live.orders);
   const manual = all.filter((o) => o.status === 'manual').sort((a, b) => Number(b.priority) - Number(a.priority) || a.createdAt.localeCompare(b.createdAt));
   const active = all.filter((o) => o.status !== 'manual').sort((a, b) => Number(b.priority) - Number(a.priority) || a.createdAt.localeCompare(b.createdAt));
   const alarm = manual.length > 0;
-
-  useEffect(() => {
-    if (!alarm) return;
-    const t = setInterval(() => { if (Date.now() >= silencedUntil) beep(); }, 5000);
-    return () => clearInterval(t);
-  }, [alarm, silencedUntil]);
 
   return (
     <section className="orders-pane">
@@ -164,7 +143,6 @@ export function Orders({ live, now }: { live: Live; now: Date }) {
         {/* key: el punto late unos segundos cada vez que cambia la cantidad, y después queda fijo */}
         <h2 className={alarm ? 'alarma' : undefined}>{alarm && <i key={manual.length} aria-hidden="true" />}Despacho manual</h2>
         <span>Pendientes: {manual.length}</span>
-        {alarm && <button onClick={() => setSilencedUntil(Date.now() + 120_000)}>Silenciar 2 min</button>}
       </div>
       <Table orders={manual} live={live} now={now} manual />
       </div>

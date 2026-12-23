@@ -54,22 +54,22 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - No verificado: "Buscar destino" en el navegador (sólo en tests; ahí probé marcando en el mapa).
 - Estado: mergeado a `main` (PR #10).
 
-## En curso — tres PR encadenados, sin mergear (van en este orden)
-1. **Logs sin datos personales** (`SLorenzatti12/logs-sin-datos`). El registro del servidor guardaba tokens, teléfonos y direcciones en las URLs; ahora guarda sólo la ruta. El e2e del simulador dejó de fallar con la máquina cargada.
-2. **Destino e importe final** (`SLorenzatti12/chofer-destino`). Diseño: `docs/superpowers/specs/2026-12-23-importe-final-design.md`.
-   - El chofer ve destino e importe estimado recién al aceptar; al finalizar, el importe por el recorrido real con GPS. Migración 007.
-   - La consola suma "Últimos finalizados" con estimado y final **[a confirmar]**.
-3. **Alarma silenciosa** (`SLorenzatti12/alarma-silenciosa`). Diseño: `docs/superpowers/specs/2026-12-23-alarma-silenciosa-design.md`. Migración 008.
-   - Chofer: punto arriba a la derecha, 2 s apretado. Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
-- Aparte, sólo local, sobre la 3 (`SLorenzatti12/consola-premium`, incluye `mapa-aparte`). Diseño: `docs/superpowers/specs/2026-12-23-consola-rediseno-design.md`.
-  - Rediseño de la consola en una pantalla, Sanciones en su pestaña, mapa aparte a todo el ancho, y número o patente en el mapa. Falta que el usuario lo revise.
-  - Verificado: core 72, driver 64, console 159, server 157 (1 salteado), simulator 11, typecheck OK; navegador de 960 a 1920 px, contraste de textos 4,5 o más.
-- Verificado 2026-12-23 sobre las tres juntas: core 72, driver 64, console 150, server 157 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador a 1440 y 1024 px con servidor real (alarma completa, importe final y finalizados).
-- No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa).
+## Hecho — Privacidad, importe final, alarma y rediseño (PR #11 a #14, mergeados a `main` el 2026-12-23)
+- **Logs sin datos personales** (#11). El registro del servidor guarda sólo la ruta, sin tokens, teléfonos ni direcciones.
+- **Destino e importe final** (#12). Diseño: `docs/superpowers/specs/2026-12-23-importe-final-design.md`. Migración 007.
+  - El chofer ve destino e importe estimado recién al aceptar; al finalizar, el importe por el recorrido real con GPS.
+- **Alarma silenciosa** (#13). Diseño: `docs/superpowers/specs/2026-12-23-alarma-silenciosa-design.md`. Migración 008.
+  - Chofer: punto arriba a la derecha, 2 s apretado. Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
+- **Rediseño de la consola** (#14). Diseño: `docs/superpowers/specs/2026-12-23-consola-rediseno-design.md`.
+  - Todo en una pantalla, Sanciones en su pestaña, mapa aparte a todo el ancho, y número o patente en el mapa.
+  - Las direcciones buscadas quedan en calle y altura ("Belgrano" / "1500"). Se sacó el pitido de despacho manual.
+- Verificado 2026-12-23 sobre las cuatro juntas: core 72, driver 64, console 161, server 158 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador de 960 a 1920 px con servidor real.
+- No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa), ni la tira de radio con llamadas reales.
 
 ## Decisiones vigentes
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
 - Importe: al cargar es un estimado; el que vale es el final, que calcula el sistema con el GPS; los cortes se completan por calle (usuario, 2026-12-23).
+- Consola: jornadas de 8 h o más; colores de poco brillo, nada que titile sin parar y sin pitidos (usuario, 2026-12-23). El despacho manual avisa sólo a la vista.
 - Alarma silenciosa: sin sirena en la central, alcanza con el cartel rojo (usuario, 2026-12-23).
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
@@ -91,7 +91,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - la prioridad no cambia a qué móvil se ofrece;
   - la cantidad se resuelve como N pedidos;
   - sin conexión, el cambio de la nota no se guarda.
-- **Importe final:** ¿sirve la tabla "Últimos finalizados" en la consola?
+- **Importe final:** ¿sirve la vista "Finalizados" en la consola?
 
 ## Próximo paso
-Mergear los tres PR y probar en el iPhone: punto de alarma, importe al finalizar, oferta de 15 s y radio con micrófono real.
+Probar en el iPhone: punto de alarma, importe al finalizar, oferta de 15 s y radio con micrófono real.

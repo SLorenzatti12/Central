@@ -47,6 +47,18 @@ describe('geocode', () => {
     expect(await geocode('%%%', { sql, fetchImpl: osm([]) as unknown as typeof fetch })).toEqual([]);
   });
 
+  it('acorta las direcciones de osm a calle y altura, con el nombre del lugar si tiene', async () => {
+    const at = { lat: '-31.43', lon: '-62.08' };
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify([
+      { ...at, name: '', display_name: '1500, Belgrano, Iturraspe, San Francisco', address: { road: 'Belgrano', house_number: '1500' } },
+      { ...at, name: 'Belgrano', display_name: 'Belgrano, Iturraspe, San Francisco', address: { road: 'Belgrano' } },
+      { ...at, name: 'Terminal', display_name: 'Terminal, Bv 9 de Julio, San Francisco', address: { road: 'Bv 9 de Julio' } },
+      { ...at, name: 'Plaza', display_name: 'Plaza, San Francisco', address: {} },
+    ])));
+    const r = await geocode('zzz', { sql, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(r.map(x => x.label)).toEqual(['Belgrano 1500', 'Belgrano', 'Terminal - Bv 9 de Julio', 'Plaza, San Francisco']);
+  });
+
   it('drops malformed or out-of-city osm rows', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify([
       { display_name: 'Bueno', lat: '-31.43', lon: '-62.08' },

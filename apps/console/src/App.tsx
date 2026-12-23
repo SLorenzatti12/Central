@@ -112,7 +112,7 @@ function Console() {
                 <button type="button" aria-pressed={work === 'finished'} onClick={() => setWork('finished')}>Finalizados</button>
                 <button type="button" aria-pressed={work === 'messages'} onClick={() => setWork('messages')}>Mensajes</button>
               </div>
-              {/* siempre montado: el aviso sonoro de despacho manual vive en Orders */}
+              {/* siempre montado: no se cierra lo que estaba abierto en la tabla */}
               <div className="pane" hidden={work !== 'orders'}><Orders live={live} now={now} /></div>
               {work === 'finished' && <div className="pane"><Finished live={live} now={now} /></div>}
               <div className="pane" hidden={work !== 'messages'}><Messages live={live} online={status === 'online'} /></div>

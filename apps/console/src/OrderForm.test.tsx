@@ -70,6 +70,35 @@ describe('OrderForm', () => {
     expect(screen.queryByText(/^No se pudo buscar/)).toBeNull();
   });
 
+  it('elegir un resultado pone la calle y la altura en su campo; la cruz borra el origen', async () => {
+    const clear = vi.fn();
+    apiMock.mockResolvedValue([{ label: 'Belgrano 1500', pickup: P }, { label: 'Belgrano', pickup: P }]);
+    render(<OrderForm {...props} online={false} onPickClear={clear} />);
+    expect(screen.queryByRole('button', { name: 'Quitar origen' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Calle'), 'belgrano');
+    await userEvent.type(screen.getByLabelText('Número'), '1520{enter}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Belgrano 1500' }));
+    expect(screen.getByLabelText('Calle')).toHaveValue('Belgrano');
+    expect(screen.getByLabelText('Número')).toHaveValue('1500');
+    clear.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar origen' }));
+    expect(screen.getByLabelText('Calle')).toHaveValue('');
+    expect(screen.getByLabelText('Calle')).toHaveFocus();
+    expect(screen.getByLabelText('Número')).toHaveValue('');
+    expect(screen.queryByText('Punto marcado')).toBeNull();
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it('si el resultado no trae altura, conserva la escrita y avisa que no es exacta', async () => {
+    apiMock.mockResolvedValue([{ label: 'Belgrano', pickup: P }]);
+    render(<OrderForm {...props} online={false} />);
+    await userEvent.type(screen.getByLabelText('Calle'), 'belgrano');
+    await userEvent.type(screen.getByLabelText('Número'), '1520{enter}');
+    await userEvent.click(await screen.findByRole('button', { name: /^Belgrano.*sin altura exacta$/ }));
+    expect(screen.getByLabelText('Calle')).toHaveValue('Belgrano');
+    expect(screen.getByLabelText('Número')).toHaveValue('1520');
+  });
+
   it('después de cargar, el cursor vuelve al teléfono para el próximo llamado', async () => {
     apiMock.mockResolvedValue({});
     render(<OrderForm {...props} pick={P} />);

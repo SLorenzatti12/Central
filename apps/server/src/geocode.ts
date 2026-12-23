@@ -6,6 +6,15 @@ export const inCity = (p: LatLon): boolean => p.lon >= -62.16 && p.lon <= -62.00
 
 export interface GeoResult { label: string; pickup: LatLon; source: 'place' | 'history' | 'osm' }
 
+type OsmRow = { display_name?: string; name?: string; lat?: string; lon?: string; address?: { road?: string; house_number?: string } };
+/** "Belgrano 1500" o "Terminal de Omnibus - Boulevard 9 de Julio"; sin calle, el texto completo de OSM. */
+function osmLabel(r: OsmRow): string | undefined {
+  const { road, house_number } = r.address ?? {};
+  if (!road) return r.display_name;
+  const street = [road, house_number].filter(Boolean).join(' ');
+  return r.name && r.name !== road ? `${r.name} - ${street}` : street;
+}
+
 const esc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
 // shortcut: Nominatim público (máx 1 req/s); pasar a Nominatim autoalojado antes de operar con tráfico real.
@@ -26,15 +35,16 @@ export async function geocode(q: string, deps: { sql: Sql; fetchImpl?: typeof fe
     add({ label: h.address, pickup: { lat: h.pickup_lat, lon: h.pickup_lon }, source: 'history' });
   if (out.length < 3 && q.length >= 3) {
     try {
-      const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&q=' + encodeURIComponent(`${q}, San Francisco, Córdoba`) +
+      const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&q=' + encodeURIComponent(`${q}, San Francisco, Córdoba`) +
         '&viewbox=-62.16,-31.36,-62.00,-31.50&bounded=1&countrycodes=ar&limit=5';
       const res = await (deps.fetchImpl ?? fetch)(url, { headers: { 'User-Agent': 'remis-central/0.1' }, signal: AbortSignal.timeout(3000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      for (const r of await res.json() as { display_name?: string; lat?: string; lon?: string }[]) {
+      for (const r of await res.json() as OsmRow[]) {
         const pickup = { lat: Number(r.lat), lon: Number(r.lon) };
+        const label = osmLabel(r);
         // Number(undefined) = NaN; Number(null) = 0 queda fuera de la caja.
-        if (typeof r.display_name !== 'string' || !Number.isFinite(pickup.lat) || !Number.isFinite(pickup.lon) || !inCity(pickup)) continue;
-        add({ label: r.display_name, pickup, source: 'osm' });
+        if (typeof label !== 'string' || !Number.isFinite(pickup.lat) || !Number.isFinite(pickup.lon) || !inCity(pickup)) continue;
+        add({ label, pickup, source: 'osm' });
       }
     } catch (e) {
       console.warn(`geocode: Nominatim falló (${(e as Error).message}); sólo resultados locales`);

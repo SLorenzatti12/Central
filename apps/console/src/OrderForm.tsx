@@ -26,7 +26,12 @@ const MAX_QTY = 5;
 // un id por posible móvil: reintentar tras un fallo parcial no duplica pedidos
 const empty = () => ({ ids: Array.from({ length: MAX_QTY }, () => crypto.randomUUID()), phone: '', street: '', number: '', note: '', noteRead: '', noteFor: '', priority: false, qty: '1', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '', dest: '', destChosen: null as LatLon | null, destMarked: null as LatLon | null });
 
-function Results({ found, onPick }: { found: Found; onPick: (r: Geo) => void }) {
+/** "Mitre 100" → calle y altura, cada una a su campo. */
+const splitAddress = (a: string) => { const m = /^(.*\S)\s+(\d+)$/.exec(a); return m ? { street: m[1]!, number: m[2]! } : { street: a, number: '' }; };
+// el botón que se tocó desaparece: el foco queda en el campo que se vació
+const focusField = (e: React.MouseEvent) => e.currentTarget.closest('.stop')?.querySelector('input')?.focus();
+
+function Results({ found, onPick, number }: { found: Found; onPick: (r: Geo) => void; number?: string }) {
   if (found === null) return null;
   return (
     // sin mousedown: el clic no le saca el foco a la fila, que cerraría la lista antes de elegir
@@ -34,7 +39,7 @@ function Results({ found, onPick }: { found: Found; onPick: (r: Geo) => void }) 
       {found === 'busy' ? <p>Buscando…</p>
         : found === 'failed' ? <p>No se pudo buscar. Marcá el punto en el mapa.</p>
         : found.length === 0 ? <p>Sin resultados. Revisá la dirección o marcá el punto en el mapa.</p>
-        : found.map((r, i) => <button type="button" key={i} onClick={() => onPick(r)}>{r.label}</button>)}
+        : found.map((r, i) => <button type="button" key={i} onClick={() => onPick(r)}>{r.label}{number && !splitAddress(r.label).number && <small>sin altura exacta</small>}</button>)}
     </div>
   );
 }
@@ -196,7 +201,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint, o
           <div className="pop">
             <p>Direcciones anteriores</p>
             {previous.map((p, i) => (
-              <button type="button" key={i} onClick={() => { const m = /^(.*\S)\s+(\d+)$/.exec(p.address); set({ street: m ? m[1]! : p.address, number: m ? m[2]! : '', chosen: p.pickup }); onPickClear(); setPrevious([]); }}>{p.address}</button>
+              <button type="button" key={i} onClick={() => { set({ ...splitAddress(p.address), chosen: p.pickup }); onPickClear(); setPrevious([]); }}>{p.address}</button>
             ))}
           </div>
         )}
@@ -207,16 +212,17 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint, o
           <div className="field-box">
             <label className="field"><span>Calle</span><input value={d.street} onChange={(e) => { set({ street: e.target.value, chosen: null }); setResults(null); setPrevious([]); }} onKeyDown={enter(!point && !!address, search)} /></label>
             {point && <p className="tag">Punto marcado</p>}
+            {(address || point) && <button type="button" className="clear" aria-label="Quitar origen" title="Quitar origen" onClick={(e) => { focusField(e); set({ street: '', number: '', chosen: null }); setResults(null); onPickClear(); }}><Icon name="close" /></button>}
           </div>
           <label className="field num"><span>Número</span><input inputMode="numeric" value={d.number} onChange={(e) => { set({ number: e.target.value, chosen: null }); setResults(null); }} onKeyDown={enter(!point && !!address, search)} /></label>
           <button type="button" className="tool" aria-label="Buscar" title="Buscar la dirección" onClick={search}><Icon name="search" /><span>Buscar</span></button>
           <button type="button" className="tool" aria-label="Marcar en el mapa" title="Marcar en el mapa" onClick={onPickRequest}><Icon name="pin" /><span>En el mapa</span></button>
-          <Results found={results} onPick={(r) => { set({ street: r.label, number: '', chosen: r.pickup }); onPickClear(); setResults(null); }} />
+          <Results found={results} number={d.number.trim()} onPick={(r) => { const a = splitAddress(r.label); set({ street: a.street, number: a.number || d.number, chosen: r.pickup }); onPickClear(); setResults(null); }} />
         </div>
         <div className={dropoff ? 'stop to set' : 'stop to'} onBlur={leave(() => setDestResults(null))}>
           <div className="field-box">
             <label className="field"><span>Destino</span><input value={d.dest} maxLength={300} onChange={(e) => { set({ dest: e.target.value, destChosen: null }); setDestResults(null); }} onKeyDown={enter(!dropoff && !!d.dest.trim(), searchDest)} /></label>
-            {(d.dest || dropoff) && <button type="button" className="clear" aria-label="Quitar destino" title="Quitar destino" onClick={() => { set({ dest: '', destChosen: null, destMarked: null }); setDestResults(null); }}><Icon name="close" /></button>}
+            {(d.dest || dropoff) && <button type="button" className="clear" aria-label="Quitar destino" title="Quitar destino" onClick={(e) => { focusField(e); set({ dest: '', destChosen: null, destMarked: null }); setDestResults(null); }}><Icon name="close" /></button>}
           </div>
           <button type="button" className="tool" aria-label="Buscar destino" title="Buscar el destino" onClick={searchDest} disabled={!d.dest.trim()}><Icon name="search" /><span>Buscar</span></button>
           <button type="button" className="tool" aria-label="Marcar destino en el mapa" title="Marcar destino en el mapa" onClick={() => onPickDropoff?.((p) => { set({ destMarked: p }); return false; })}><Icon name="pin" /><span>En el mapa</span></button>

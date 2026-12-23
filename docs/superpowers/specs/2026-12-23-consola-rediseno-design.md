@@ -11,9 +11,10 @@ Fecha: 2026-12-23. Pedido directo del usuario; se revisa sobre la consola andand
 
 ## Decisiones
 - **Brillo:** fondos grises, sin blanco puro. El color fuerte queda para lo que pide una acción. Los pedidos manuales siguen en verde, pero en tono suave con una franja.
-- **Movimiento:** el aviso de despacho manual late 6 s cuando cambia la cantidad y queda fijo. El sonido no cambió.
+- **Movimiento:** el aviso de despacho manual late 6 s cuando cambia la cantidad y queda fijo. Sin pitido (pedido del usuario). Las transiciones duran menos de 0,25 s y se apagan si el sistema pide menos movimiento.
 - **Ubicación fija:** sugerencias y resultados se abren por encima; nada empuja al formulario.
 - **Carga:** origen y destino unidos, con los colores de los puntos del mapa. Abajo, una barra con el importe y "Cargar pedido"; si falta algo, dice qué.
+- **Direcciones:** al elegir un resultado, la calle y la altura van cada una a su campo. Si el mapa no conoce la altura, queda la escrita y la lista avisa "sin altura exacta".
 - **Teclado:** Enter en una dirección sin ubicar la busca; Escape cierra la lista; al cargar, el cursor vuelve a Teléfono.
 - **Vistas:** Pedidos, Finalizados y Mensajes comparten lugar. Si hay despacho manual y se está en otra vista, se ve el número en rojo.
 - **Administración:** Choferes, Autos, Lugares y Parámetros, de a una; cambiar no pierde lo escrito.
