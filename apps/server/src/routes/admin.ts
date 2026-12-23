@@ -25,6 +25,7 @@ const configBody = {
   type: 'object', additionalProperties: false, properties: {
     offerTimeoutSec: int(15, 300), scheduledLeadMin: int(0, 120), signalLostAfterSec: int(1),
     autoSanctionThreshold: int(1), autoSanctionWindowMin: int(1), autoSanctionDurationMin: int(1),
+    fareBase: int(0, 1_000_000), fareBlock: int(0, 1_000_000), farePartialPct: int(0, 100),
     centralZone: { type: 'array', maxItems: 200, items: { type: 'object', required: ['lat', 'lon'], additionalProperties: false, properties: { lat, lon } } },
   },
 };

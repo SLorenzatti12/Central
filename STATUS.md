@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-22 (noche, Grupo 3)
+Actualizado: 2026-12-23 (Grupo 4, tarifa)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -33,7 +33,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - Pruebas en el navegador: carga de pedido, estética a 1440 y 1024 px, y "sin candidatos" con el simulador.
   - Sobre `main` después de los merges: core 57, server 139, console 105, driver 57, simulator 11. Typecheck OK.
 
-## En curso — Grupo 3: panel de radio (rama `SLorenzatti12/paridad-grupo3`)
+## Hecho — Grupo 3: panel de radio
 - Diseño aprobado: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Plan: `docs/superpowers/plans/2026-12-22-paridad-grupo3-radio.md`.
 - Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
 - Hecho, sólo en la consola:
@@ -47,12 +47,20 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - No verificado: "Activar sonido" en un navegador real (Chromium automático no bloquea el sonido), ni la grabación con micrófono real.
 - Estado: mergeado a `main` (PR #8).
 
+## Hecho — Grupo 4, parte 1: destino e importe
+- Diseño: `docs/superpowers/specs/2026-12-23-paridad-grupo4-tarifa-design.md`. La fórmula es del usuario; el resto lo decidí yo y tiene puntos **[a confirmar]**.
+- Hecho: destino en el formulario, importe estimado por calle (OSRM), destino e importe en las tablas, tarifa editable en Admin. Migración 006.
+- Verificado 2026-12-23: core 65, server 143, console 141, driver 57, simulator 11, typecheck OK; navegador a 1440 y 1024 px con OSRM real (3054 m = $35.970).
+- No verificado: "Buscar destino" en el navegador (sólo en tests; ahí probé marcando en el mapa).
+- Estado: mergeado a `main` (PR #10).
+
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
 - En simulación, los pedidos del simulador muestran "admin" como operador (el simulador entra como admin).
 - La oferta al chofer vence a los 15 s (pedido del usuario, 2026-12-23). Se cambia en Admin → "Segundos de oferta" (mínimo 15). La operadora sigue teniendo 60 s para contestar "¿está en la fila?" (`STALE_PENDING_MS`).
+- Tarifa (confirmada por el usuario, 2026-12-23): bajada de bandera $2200, que es el mínimo, + $1100 por cuadra de 100 m; la empezada, al 70% (provisorio). Sin nocturna ni diferencia por zona.
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
@@ -69,7 +77,8 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - sin conexión, el cambio de la nota no se guarda.
 - **Grupo 4 (zonas y tarifa):**
   - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
-  - Tarifa (respondida 2026-12-23): bajada de bandera $2200 + $1100 por cuadra de 100 m; la cuadra empezada se cobra al 70% (valor provisorio); mínimo = bajada de bandera; sin tarifa nocturna; las zonas no cambian el precio.
+  - ¿El importe es el estimado antes de salir, o lo que marque el recorrido real?
+  - ¿El chofer tiene que ver destino e importe, y en qué momento (en la oferta o al aceptar)?
 
 ## Próximo paso
-Probar el panel de radio con micrófono real. Con las zonas y el resto de la tarifa, diseñar el Grupo 4.
+Probar la radio con micrófono real y la oferta de 15 s en el iPhone. Con las zonas, diseñar la parte 2 del Grupo 4.

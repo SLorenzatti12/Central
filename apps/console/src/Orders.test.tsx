@@ -6,7 +6,7 @@ import { Orders, waitLabel } from './Orders';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const order = (id: string, status: string, createdAt: string, extra = {}) =>
-  ({ id, status, address: `Calle ${id}`, observation: null, filters: [], payment: 'cash', channel: 'phone', scheduledAt: null, driverId: null, offerDeadline: null, createdAt, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, ...extra }) as never;
+  ({ id, status, address: `Calle ${id}`, observation: null, filters: [], payment: 'cash', channel: 'phone', scheduledAt: null, driverId: null, offerDeadline: null, createdAt, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, ...extra }) as never;
 const liveOf = (orders: unknown[], moviles = {}): Live => ({ ...EMPTY, moviles, orders: Object.fromEntries((orders as { id: string }[]).map((o) => [o.id, o])) as never });
 const reply = (body: unknown, status = 200) => vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });
 
@@ -55,6 +55,15 @@ describe('Orders', () => {
     expect(screen.getByText(/Móvil 7/)).toBeInTheDocument();
     rerender(<Orders live={liveOf([order('ruta', 'en_route', '2026-12-21T11:00:00.000Z')])} now={NOW} />);
     expect(screen.getByRole('heading', { name: 'Despacho manual' })).not.toHaveClass('alarma');
+  });
+
+  it('muestra importe y destino; sin ninguno no agrega la línea', () => {
+    render(<Orders live={liveOf([
+      order('a', 'en_route', '2026-12-21T11:00:00.000Z', { fare: 6270, destination: 'Terminal' }),
+      order('b', 'manual', '2026-12-21T11:00:00.000Z', { fare: 2200 }),
+      order('c', 'manual', '2026-12-21T11:00:00.000Z'),
+    ])} now={NOW} />);
+    expect(screen.getAllByText(/→/).map((e) => e.textContent)).toEqual(['→ $\u00a02.200', '→ Terminal · $\u00a06.270']);
   });
 
   it('un pedido con prioridad va primero en su tabla y muestra PRIORIDAD', () => {

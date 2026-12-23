@@ -56,10 +56,11 @@ function Console() {
   const [picking, setPicking] = useState(false);
   const [pick, setPick] = useState<LatLon | null>(null);
   const [point, setPoint] = useState<LatLon | null>(null); // punto elegido en el formulario (mapa, búsqueda o dirección anterior)
+  const [dropoff, setDropoff] = useState<LatLon | null>(null);
   const [tab, setTab] = useState<'ops' | 'admin'>('ops');
-  const [adminPick, setAdminPick] = useState<((p: LatLon) => boolean) | null>(null);
-  const go = (t: 'ops' | 'admin') => { setTab(t); setPick(null); setPicking(false); setAdminPick(null); };
-  const requestAdminPick: PickRequest = (h) => setAdminPick(() => h);
+  const [mapPick, setMapPick] = useState<((p: LatLon) => boolean) | null>(null);
+  const go = (t: 'ops' | 'admin') => { setTab(t); setPick(null); setPicking(false); setMapPick(null); };
+  const requestMapPick: PickRequest = (h) => setMapPick(() => h);
   return (
     <div className="console">
       {status !== 'online' && (
@@ -67,7 +68,7 @@ function Console() {
       )}
       <h1>Central</h1>
       <main>
-        <div className="map"><button type="button" className="open-map" onClick={() => window.open('/?mapa', 'central-mapa')}>Abrir mapa en otra ventana</button><MapView live={live} pick={tab === 'ops' ? point : null} onPick={adminPick ? (p) => { if (!adminPick(p)) setAdminPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <div className="map"><button type="button" className="open-map" onClick={() => window.open('/?mapa', 'central-mapa')}>Abrir mapa en otra ventana</button><MapView live={live} pick={tab === 'ops' ? point : null} dropoff={tab === 'ops' ? dropoff : null} onPick={mapPick ? (p) => { if (!mapPick(p)) setMapPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
         <aside className="panels">
           {session()?.role === 'admin' && (
             <nav>
@@ -75,11 +76,11 @@ function Console() {
               <button type="button" aria-pressed={tab === 'admin'} onClick={() => go('admin')}>Administración</button>
             </nav>
           )}
-          {tab === 'admin' && <Admin onPickRequest={requestAdminPick} />}
+          {tab === 'admin' && <Admin onPickRequest={requestMapPick} />}
           {/* siempre montado: la alarma, el outbox y los mensajes siguen mientras se administra */}
           <div hidden={tab !== 'ops'}>
             <Radio live={live} now={now} online={status === 'online'} />
-            <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} onPoint={setPoint} />
+            <OrderForm pick={pick} onPickRequest={() => { setMapPick(null); setPicking(true); }} onPickClear={() => { setPick(null); setPicking(false); setMapPick(null); }} onPickDropoff={(h) => { setPicking(false); requestMapPick(h); }} online={status === 'online'} onPoint={setPoint} onDropoff={setDropoff} />
             <Orders live={live} now={now} />
             <Messages live={live} online={status === 'online'} />
             <Sanctions live={live} now={now} />

@@ -4,7 +4,7 @@ import type { Live } from './live';
 import type { Exclusion } from '@central/core';
 import { FILTERS } from './OrderForm';
 import { movilShort } from './movilStatus';
-import { hhmm, hhmmss, km, whenLabel } from './time';
+import { hhmm, hhmmss, km, money, whenLabel } from './time';
 
 type O = Live['orders'][string];
 type Candidates = { candidates: { driverId: string; label: string; etaSec: number | null }[]; degraded: boolean; excluded?: Partial<Record<Exclusion, number>> };
@@ -90,7 +90,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
         <td>{o.scheduledAt ? whenLabel(o.scheduledAt, now) : hhmm(o.createdAt)}</td>
         <td className="num">{waitLabel(o.createdAt, now)}</td>
         <td>{o.phone ?? ''}</td>
-        <td><strong>{o.address}</strong>{o.priority && <span className="prio">PRIORIDAD</span>}</td>
+        <td><strong>{o.address}</strong>{o.priority && <span className="prio">PRIORIDAD</span>}{(o.destination || o.fare != null) && <div className="dest">→ {[o.destination, money(o.fare)].filter(Boolean).join(' · ')}</div>}</td>
         <td className="obs" title={o.observation ?? ''}>{o.observation ?? ''}</td>
         {!manual && <><td>{movil}</td><td>{km(o.distanceM)}</td><td>{o.startedAt ? hhmm(o.startedAt) : ''}</td></>}
         <td>{o.createdByName ?? ''}</td>

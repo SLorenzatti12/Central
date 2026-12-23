@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { exclusion } from '@central/core';
+import { exclusion, fareFor } from '@central/core';
 import type { Channel, Filter, LatLon, Order, Payment } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { Conflict } from '../dispatcher.js';
@@ -16,11 +16,13 @@ const CHANNELS = ['in_person', 'whatsapp', 'phone', 'other'];
 const txt = (max: number) => ({ type: 'string', maxLength: max });
 const idParams = { type: 'object', properties: { id: { type: 'string' } } };
 
+const point = { type: 'object', additionalProperties: false, required: ['lat', 'lon'], properties: { lat: { type: 'number' }, lon: { type: 'number' } } };
+
 const orderBody = {
   type: 'object', additionalProperties: false, required: ['address', 'pickup', 'filters', 'payment', 'prepaid', 'channel'],
   properties: {
     id: { type: 'string', format: 'uuid' }, address: { ...txt(300), minLength: 1 },
-    pickup: { type: 'object', additionalProperties: false, required: ['lat', 'lon'], properties: { lat: { type: 'number' }, lon: { type: 'number' } } },
+    pickup: point, destination: txt(300), dropoff: point,
     observation: txt(500), filters: { type: 'array', uniqueItems: true, items: { enum: FILTERS } },
     payment: { enum: PAYMENTS }, prepaid: { type: 'boolean' }, channel: { enum: CHANNELS },
     phone: txt(40), priority: { type: 'boolean' }, scheduledAt: { type: 'string', format: 'date-time' },
@@ -40,9 +42,23 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
       throw e;
     }
   };
+  /** Importe estimado del viaje. Sin distancia por calle confiable no hay importe; nunca frena un pedido. */
+  const quote = async (pickup: LatLon, dropoff: LatLon): Promise<{ fare: number | null; distanceM: number | null }> => {
+    const none = { fare: null, distanceM: null };
+    if (!inCity(pickup) || !inCity(dropoff)) return none; // fuera del mapa OSRM ajusta a la calle más cercana y la distancia sería falsa
+    try {
+      const r = await app.deps.eta.etas([{ id: 'trip', pos: pickup }], dropoff);
+      const distanceM = r.degraded ? undefined : r.distM?.get('trip');
+      return distanceM === undefined ? none : { fare: fareFor(distanceM, app.getConfig()), distanceM };
+    } catch (e) { app.log.error(e, 'fare failed'); return none; }
+  };
   const exists = async (id: string) => (await getOrder(sql, id)) !== null;
 
-  app.post<{ Body: { id?: string; address: string; pickup: LatLon; observation?: string; filters: Filter[]; payment: Payment; prepaid: boolean; channel: Channel; phone?: string; priority?: boolean; scheduledAt?: string } }>(
+  app.post<{ Body: { pickup: LatLon; dropoff: LatLon } }>(
+    '/fare', { ...op, schema: { body: { type: 'object', additionalProperties: false, required: ['pickup', 'dropoff'], properties: { pickup: point, dropoff: point } } } },
+    async req => quote(req.body.pickup, req.body.dropoff));
+
+  app.post<{ Body: { id?: string; address: string; pickup: LatLon; destination?: string; dropoff?: LatLon; observation?: string; filters: Filter[]; payment: Payment; prepaid: boolean; channel: Channel; phone?: string; priority?: boolean; scheduledAt?: string } }>(
     '/orders', { ...op, schema: { body: orderBody } }, async (req, reply) => {
       const b = req.body; const t = now();
       // Alta idempotente: si la respuesta se perdió y la consola reintenta, no se duplica ni se vuelve a despachar.
@@ -58,7 +74,8 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
         id: b.id ?? randomUUID(), status: future ? 'scheduled' : 'pending', address, pickup: b.pickup,
         observation: b.observation?.trim() || null, filters: b.filters, payment: b.payment, prepaid: b.prepaid,
         channel: b.channel, phone: b.phone?.replace(/\D/g, '') || null, scheduledAt: future ? sched : null,
-        driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: await operatorUsername(sql, req.auth!.subjectId), priority: b.priority ?? false, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
+        driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: await operatorUsername(sql, req.auth!.subjectId), priority: b.priority ?? false,
+        destination: b.destination?.trim() || null, dropoff: b.dropoff ?? null, fare: b.dropoff ? (await quote(b.pickup, b.dropoff)).fare : null, createdAt: t, finishedAt: null, cancelReason: null, cancelledAt: null,
       };
       try {
         await insertOrder(sql, order, req.auth!.subjectId);

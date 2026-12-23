@@ -6,7 +6,7 @@ import { ApiError, api } from './api';
 
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: vi.fn() }));
 const mock = vi.mocked(api);
-const cfg = { offerTimeoutSec: 30, scheduledLeadMin: 30, signalLostAfterSec: 90, autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 30, centralZone: [] };
+const cfg = { offerTimeoutSec: 30, scheduledLeadMin: 30, signalLostAfterSec: 90, autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 30, fareBase: 2200, fareBlock: 1100, farePartialPct: 70, centralZone: [] };
 
 beforeEach(() => {
   mock.mockReset();
@@ -42,6 +42,16 @@ describe('Admin', () => {
     await userEvent.type(f, '45');
     await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
     expect(mock).toHaveBeenCalledWith('PUT', '/admin/config', { offerTimeoutSec: 45 });
+  });
+
+  it('la tarifa se edita en parámetros', async () => {
+    render(<Admin onPickRequest={() => {}} />);
+    const f = await screen.findByLabelText('Precio por cuadra ($)');
+    expect(f).toHaveValue(1100);
+    await userEvent.clear(f);
+    await userEvent.type(f, '1300');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar parámetros' }));
+    expect(mock).toHaveBeenCalledWith('PUT', '/admin/config', { fareBlock: 1300 });
   });
 
   it('marcar zona junta 4 puntos y los envía como centralZone', async () => {
