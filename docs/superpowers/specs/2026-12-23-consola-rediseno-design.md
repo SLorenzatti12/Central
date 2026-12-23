@@ -24,3 +24,6 @@ Fecha: 2026-12-23. Pedido directo del usuario; se revisa sobre la consola andand
 ## Límites
 - Con muchos pedidos, las tablas se desplazan por dentro.
 - En ventanas de menos de unos 700 px de alto el panel todavía necesita un poco de scroll (15 px a 1366×650, 86 px a 1024×700).
+
+## Modo oscuro (2026-12-23)
+Pedido del usuario: con poca luz en la central, la pantalla clara choca. Botón en la barra; la elección se guarda en esa computadora y, sin elección, sigue al sistema. Mismos colores de estado; en el mapa se oscurecen las calles, no los móviles ni los pedidos. La ventana del mapa cambia junto.

@@ -4,6 +4,7 @@ import { Admin, type PickRequest } from './Admin';
 import type { LatLon } from '@central/core';
 import { Alerts } from './Alerts';
 import { Finished } from './Finished';
+import { Icon } from './icons';
 import { MapOnly } from './MapOnly';
 import { MapView } from './MapView';
 import { OrderForm } from './OrderForm';
@@ -14,6 +15,7 @@ import { Radio } from './Radio';
 import { Sanctions } from './Sanctions';
 import { Shift } from './Shift';
 import { StatusBar } from './StatusBar';
+import { useDark } from './theme';
 import { useLive } from './useLive';
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -53,7 +55,7 @@ type Tab = 'ops' | 'sanctions' | 'admin';
 // decorativo: el número también está en el título de cada tabla
 const Count = ({ n, urgent }: { n: number; urgent?: boolean }) => (n > 0 ? <b className={urgent ? 'count urgent' : 'count'} aria-hidden="true">{n}</b> : null);
 
-function Console() {
+function Console({ dark, onDark }: { dark: boolean; onDark: () => void }) {
   const { live, status, dispatchLocal } = useLive();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -88,6 +90,7 @@ function Console() {
           <button type="button" aria-pressed={tab === 'sanctions'} onClick={() => go('sanctions')}>Sanciones<Count n={sanctioned} /></button>
           {session()?.role === 'admin' && <button type="button" aria-pressed={tab === 'admin'} onClick={() => go('admin')}>Administración</button>}
         </nav>
+        <button type="button" className="theme" aria-pressed={dark} aria-label="Modo oscuro" title={dark ? 'Pasar a modo claro' : 'Pasar a modo oscuro'} onClick={onDark}><Icon name={dark ? 'sun' : 'moon'} /></button>
         <Shift />
       </header>
       <main>
@@ -128,11 +131,12 @@ function Console() {
 
 export function App() {
   const [logged, setLogged] = useState(session() !== null);
+  const [dark, toggleDark] = useDark();
   useEffect(() => {
     const out = () => setLogged(false);
     window.addEventListener('central:logout', out);
     return () => window.removeEventListener('central:logout', out);
   }, []);
   if (!logged) return <Login onDone={() => setLogged(true)} />;
-  return new URLSearchParams(window.location.search).has('mapa') ? <MapOnly /> : <Console />;
+  return new URLSearchParams(window.location.search).has('mapa') ? <MapOnly /> : <Console dark={dark} onDark={toggleDark} />;
 }
