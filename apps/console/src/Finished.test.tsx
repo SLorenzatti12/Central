@@ -3,15 +3,15 @@ import { render, screen } from '@testing-library/react';
 import { Finished } from './Finished';
 import { EMPTY, type Live } from './live';
 
-const o = (id: string, min: number, extra = {}) => ({ id, finishedAt: new Date(2026, 0, 1, 12, min).toISOString(), driverId: 'd1', address: `Calle ${id}`, destination: null, fare: null, finalFare: null, prepaid: false, ...extra });
+const o = (id: string, min: number, extra = {}) => ({ id, finishedAt: new Date(2026, 0, 1, 12, min).toISOString(), driverId: 'd1', address: `Calle ${id}`, destination: null, fare: null, finalFare: null, meterFare: null, prepaid: false, ...extra });
 const live = (...os: { id: string }[]): Live => ({ ...EMPTY, moviles: { d1: { label: 'Auto 7 · Juan' } } as never, finished: Object.fromEntries(os.map((x) => [x.id, x])) as never });
 const rows = () => screen.getAllByRole('row', { hidden: true }).slice(1).map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent!.replace(/\u00a0/g, ' ')));
 
-it('muestra el último primero, con estimado y final', () => {
-  render(<Finished now={new Date(2026, 0, 1, 13)} live={live(o('A', 1), o('B', 5, { destination: 'Terminal', fare: 6270, finalFare: 7370, prepaid: true }))} />);
+it('muestra el último primero, con estimado, tickera y GPS', () => {
+  render(<Finished now={new Date(2026, 0, 1, 13)} live={live(o('A', 1), o('B', 5, { destination: 'Terminal', fare: 6270, finalFare: 7370, meterFare: 7400, prepaid: true }))} />);
   expect(rows()).toEqual([
-    ['12:05', 'Auto 7', '$ 6.270', '$ 7.370 (prepago)', 'Calle B → Terminal'],
-    ['12:01', 'Auto 7', '', 'Sin calcular', 'Calle A'],
+    ['12:05', 'Auto 7', '$ 6.270', '$ 7.400', '$ 7.370 (prepago)', 'Calle B → Terminal'],
+    ['12:01', 'Auto 7', '', '', 'Sin calcular', 'Calle A'],
   ]);
 });
 

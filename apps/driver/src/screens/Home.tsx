@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { api } from '../api';
 import { MapWeb } from '../MapWeb';
-import { fareLabel, finalLabel, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
+import { fareLabel, finalLabel, meterAmount, money, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
 import { Messages } from './Messages';
 import { Offer } from './Offer';
 import { SilentAlert } from './SilentAlert';
@@ -67,16 +68,7 @@ export function Home({ d }: { d: Driver }) {
           )}
         </View>
       )}
-      {s.done && (
-        <View style={styles.trip}>
-          <Text style={styles.tripStatus}>Viaje finalizado</Text>
-          <Text style={styles.tripAddress}>{finalLabel(s.done)}</Text>
-          {!s.done.prepaid && <Text style={styles.tripLine}>{paymentLabel(s.done.payment)}</Text>}
-          <Pressable style={styles.tripBtn} onPress={() => d.dispatch({ t: 'clearDone' })}>
-            <Text style={styles.tripBtnText}>Listo</Text>
-          </Pressable>
-        </View>
-      )}
+      {s.done && <Done key={s.done.orderId} d={d} trip={s.done} />}
       <View style={styles.map}>
         <MapWeb me={fix} target={(s.trip?.status === 'on_board' ? s.trip.dropoff : null) ?? s.trip?.pickup ?? null} />
       </View>
@@ -102,6 +94,48 @@ export function Home({ d }: { d: Driver }) {
   );
 }
 
+/** Viaje finalizado. El importe de la tickera es opcional: vacío, "Listo" sólo cierra. */
+function Done({ d, trip }: { d: Driver; trip: NonNullable<Driver['s']['done']> }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const amount = meterAmount(text);
+  const close = () => d.dispatch({ t: 'clearDone' });
+  const submit = async () => {
+    if (!text.trim()) return close();
+    if (amount === null) return setError('Escribí sólo números, sin puntos ni centavos');
+    setBusy(true);
+    setError(null);
+    try {
+      await api(d.base, d.token, 'POST', `/driver/orders/${trip.orderId}/meter`, { amount });
+      close();
+    } catch {
+      setError('No se pudo guardar. Reintentá, o borrá el importe para cerrar');
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.trip}>
+      <Text style={styles.tripStatus}>Viaje finalizado</Text>
+      <Text style={styles.tripAddress}>{finalLabel(trip)}</Text>
+      {!trip.prepaid && (
+        <>
+          <Text style={styles.tripLine}>{paymentLabel(trip.payment)}</Text>
+          <TextInput
+            style={styles.meter} placeholder="Importe de la tickera (opcional)" placeholderTextColor="#6b7280"
+            accessibilityLabel="Importe de la tickera, opcional" keyboardType="number-pad" maxLength={10}
+            editable={!busy} value={text} onChangeText={(t) => { setText(t); setError(null); }}
+          />
+        </>
+      )}
+      {error && <Text style={styles.offline}>{error}</Text>}
+      <Pressable style={[styles.tripBtn, busy && styles.disabled]} disabled={busy} onPress={submit}>
+        <Text style={styles.tripBtnText}>{busy ? 'Guardando…' : amount === null ? 'Listo' : `Guardar ${money(amount)}`}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   bar: { paddingTop: 48, paddingBottom: 10, paddingHorizontal: 16, alignItems: 'center' },
@@ -118,6 +152,7 @@ const styles = StyleSheet.create({
   tripLine: { fontSize: 16, marginBottom: 4 },
   tripDest: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
   offline: { color: '#c62828', fontWeight: '600', marginBottom: 8 },
+  meter: { marginTop: 4, marginBottom: 4, borderWidth: 1, borderColor: '#93c5fd', borderRadius: 12, backgroundColor: '#fff', color: '#111', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18 },
   tripBtn: { marginTop: 8, backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 18, alignItems: 'center' },
   tripBtnText: { color: '#fff', fontSize: 20, fontWeight: '800' },
   state: { margin: 16, borderRadius: 16, paddingVertical: 28, alignItems: 'center' },

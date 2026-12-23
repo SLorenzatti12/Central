@@ -4,6 +4,8 @@
 > - al finalizar, el chofer ve "Cobrá lo que marca la tickera" (o "Ya está pago: no cobrar"), sin ningún número nuestro;
 > - el cálculo por GPS no se le envía; queda en la consola, en Finalizados, como "Según GPS", de referencia;
 > - el estimado al cargar sigue igual: sirve para contestar cuánto saldría un viaje.
+> - al finalizar, el chofer puede cargar lo que marcó la tickera; es **opcional** (usuario, 2026-12-23). Vacío, "Listo" sólo cierra; si no se puede guardar, avisa y deja cerrar igual. En un viaje prepago no se pide.
+> - se guarda en `orders.meter_fare` (`POST /driver/orders/:id/meter`): sólo el chofer de ese viaje ya terminado, en pesos enteros. La consola lo muestra en Finalizados, columna "Tickera".
 
 Aprobado por el usuario el 2026-12-23: "Lo calcula el sistema con el recorrido real por GPS, y el chofer lo ve al finalizar […] Si el GPS se corta, ese tramo se completa por calle."
 

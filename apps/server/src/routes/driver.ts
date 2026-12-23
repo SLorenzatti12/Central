@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Trip } from '@central/core';
 import { requireAuth } from '../auth.js';
 import { tripInfo } from '../hub.js';
-import { tripOf } from '../repos/orders.js';
+import { setMeterFare, tripOf } from '../repos/orders.js';
 import { activeSanctions } from '../repos/sanctions.js';
 
 export async function driverRoutes(app: FastifyInstance): Promise<void> {
@@ -25,5 +25,18 @@ export async function driverRoutes(app: FastifyInstance): Promise<void> {
     };
     const until = (await activeSanctions(sql, now())).filter(s => s.driverId === id).map(s => s.until.getTime());
     return { label, trip, sanctionedUntil: until.length ? new Date(Math.max(...until)).toISOString() : null };
+  });
+
+  app.post<{ Params: { id: string }; Body: { amount: number } }>('/driver/orders/:id/meter', {
+    onRequest: requireAuth('driver'),
+    schema: {
+      params: { type: 'object', required: ['id'], properties: { id: { type: 'string', maxLength: 100 } } },
+      body: { type: 'object', additionalProperties: false, required: ['amount'], properties: { amount: { type: 'integer', minimum: 1, maximum: 10_000_000 } } },
+    },
+  }, async (req, reply) => {
+    const order = await setMeterFare(sql, req.params.id, req.auth!.subjectId, req.body.amount);
+    if (!order) return reply.code(404).send({ error: 'not_found' });
+    app.hub.toOperators({ t: 'order', order });
+    return reply.code(204).send();
   });
 }

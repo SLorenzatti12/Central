@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageView } from '@central/core';
-import { fareLabel, finalLabel, nextStep, paymentLabel, secondsLeft, shouldSendFix, unread } from './rules';
+import { fareLabel, finalLabel, meterAmount, nextStep, paymentLabel, secondsLeft, shouldSendFix, unread } from './rules';
 
 const last = { lat: -31.43, lon: -62.08, at: 1_000_000 };
 
@@ -52,6 +52,14 @@ describe('finalLabel', () => {
   it('manda a la tickera, que por ley es la que vale; prepago no se cobra', () => {
     expect(finalLabel({ prepaid: false })).toBe('Cobrá lo que marca la tickera');
     expect(finalLabel({ prepaid: true })).toBe('Ya está pago: no cobrar');
+  });
+});
+
+describe('meterAmount', () => {
+  it('acepta pesos enteros; con centavos, puntos o fuera de rango no adivina', () => {
+    expect(meterAmount('35970')).toBe(35970);
+    expect(meterAmount(' 2200 ')).toBe(2200);
+    for (const t of ['', '0', '35970,50', '35970.50', '35.970', '-5', 'abc', '10000001']) expect(meterAmount(t)).toBeNull();
   });
 });
 
