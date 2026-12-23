@@ -26,13 +26,13 @@ window.setPoints=function(me,pk){
 };
 </script></body></html>`;
 
-export function MapWeb({ me, pickup }: { me: Pt | null; pickup: Pt | null }) {
+export function MapWeb({ me, target }: { me: Pt | null; target: Pt | null }) {
   const ref = useRef<WebViewRef>(null);
   const ready = useRef(false);
   const inject = () => {
-    ref.current?.injectJavaScript(`window.setPoints&&window.setPoints(${JSON.stringify(me)},${JSON.stringify(pickup)});true;`);
+    ref.current?.injectJavaScript(`window.setPoints&&window.setPoints(${JSON.stringify(me)},${JSON.stringify(target)});true;`);
   };
-  useEffect(() => { if (ready.current) inject(); }, [me?.lat, me?.lon, pickup?.lat, pickup?.lon]);
+  useEffect(() => { if (ready.current) inject(); }, [me?.lat, me?.lon, target?.lat, target?.lon]);
   return (
     <Web
       ref={ref}

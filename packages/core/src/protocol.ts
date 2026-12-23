@@ -8,11 +8,14 @@ export type DriverMsg =
   | { t: 'offer_reply'; orderId: string; accept: boolean }
   | { t: 'trip'; orderId: string; step: 'start_route' | 'pickup' | 'finish' };
 
+/** Lo que el chofer ve recién al aceptar; la oferta no lo lleva, para que no rechace por destino o importe. */
+export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'prepaid'>;
+
 // servidor → chofer
 export type ToDriver =
   | { t: 'offer'; orderId: string; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null; deadline: string }
   | { t: 'offer_closed'; orderId: string; reason: 'accepted' | 'rejected' | 'timeout' | 'cancelled' }
-  | { t: 'trip_state'; orderId: string; status: OrderStatus }
+  | { t: 'trip_state'; orderId: string; status: OrderStatus } & TripInfo
   | { t: 'message'; msg: MessageView }
   | { t: 'sanctioned'; until: string | null };
 
@@ -26,7 +29,7 @@ export type ToOperator =
   | { t: 'warning'; text: string };
 
 /** Viaje en curso del chofer, como lo devuelve GET /driver/me. */
-export interface Trip { orderId: string; status: OrderStatus; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null }
+export interface Trip extends TripInfo { orderId: string; status: OrderStatus; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null }
 
 export type MovilView = Movil & { signal: boolean; sanctioned: boolean; label: string };
 export interface MessageView { id: string; from: string; to: string; text: string | null; audioUrl: string | null; at: string }

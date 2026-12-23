@@ -52,7 +52,8 @@ function server(s: DriverState, m: ToDriver): DriverState {
       const o = s.lastOffer;
       if (o?.orderId === m.orderId) {
         const { orderId, address, pickup, observation, payment, scheduledAt } = o;
-        return { ...s, trip: { orderId, status: m.status, address, pickup, observation, payment, scheduledAt }, free: false, pending: false };
+        const { status, destination, dropoff, fare, prepaid } = m;
+        return { ...s, trip: { orderId, status, address, pickup, observation, payment, scheduledAt, destination, dropoff, fare, prepaid }, free: false, pending: false };
       }
       return s; // pedido desconocido: Conn vuelve a pedir /driver/me
     }

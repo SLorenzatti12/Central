@@ -41,13 +41,14 @@ describe('GET /driver/me', () => {
   it('con un pedido en en_route devuelve el viaje', async () => {
     await insertOrder(sql, {
       id: 'o1', status: 'en_route', address: 'Mitre 100', pickup: { lat: -31.43, lon: -62.08 }, observation: 'timbre', filters: [], payment: 'cash',
-      prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: 'd1', offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
+      prepaid: false, channel: 'phone', phone: null, scheduledAt: null, driverId: 'd1', offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: 'Terminal', dropoff: { lat: -31.44, lon: -62.09 }, fare: 6270,
       createdAt: NOW, finishedAt: null, cancelReason: null, cancelledAt: null,
     }, 'op1');
     const r = await me(dr);
     expect(r.json().trip).toEqual({
       orderId: 'o1', status: 'en_route', address: 'Mitre 100', pickup: { lat: -31.43, lon: -62.08 },
       observation: 'timbre', payment: 'cash', scheduledAt: null,
+      destination: 'Terminal', dropoff: { lat: -31.44, lon: -62.09 }, fare: 6270, prepaid: false,
     });
   });
 

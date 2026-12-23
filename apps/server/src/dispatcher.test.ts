@@ -170,6 +170,16 @@ describe('dispatcher', () => {
     expect(toDrv).toContainEqual(['d1', { t: 'offer_closed', orderId: o.id, reason: 'timeout' }]);
   });
 
+  it('destino e importe van recién al aceptar, no en la oferta', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const dest = { destination: 'Terminal', dropoff: { lat: 2, lon: 5 }, fare: 6270, prepaid: true };
+    const o = await order(dest);
+    await d.dispatch(o.id);
+    for (const k of Object.keys(dest)) expect(offersTo('d1')[0]).not.toHaveProperty(k);
+    await d.reply('d1', o.id, true);
+    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'assigned', ...dest }]);
+  });
+
   it('late accept is rejected', async () => {
     movil('d1', { lat: 0.5, lon: 5 });
     const o = await order();
@@ -300,7 +310,7 @@ describe('dispatcher', () => {
     await d.trip('d1', o.id, 'finish');
     expect(await status(o.id)).toBe('finished');
     expect(app.fleet.get('d1')!.state).toBe('free');
-    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished' }]);
+    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished', destination: null, dropoff: null, fare: null, prepaid: false }]);
   });
 
   it('cancel with pending offer closes it', async () => {

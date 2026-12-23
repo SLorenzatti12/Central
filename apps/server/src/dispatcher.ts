@@ -2,7 +2,7 @@ import { decideDispatch, eligible, isSanctioned, needsAutoSanction, type Dispatc
 import type { Sql } from './db.js';
 import type { EtaProvider } from './eta.js';
 import type { Fleet } from './fleet.js';
-import { offerMsg, type Hub } from './hub.js';
+import { offerMsg, tripMsg, type Hub } from './hub.js';
 import { getConfig } from './repos/config.js';
 import { StaleOrder, dueScheduled, expiredOffers, getOrder, stalePending, transitionOrder } from './repos/orders.js';
 import { activeSanctions, insertSanction, lastAutoSanctionFrom, recordRejection, rejectionsSince } from './repos/sanctions.js';
@@ -149,7 +149,7 @@ export class Dispatcher {
     // Asignado = ocupado: sale de la fila y no recibe otra oferta mientras va al pedido.
     const q = this.d.fleet.setState(driverId, 'busy', this.d.now());
     this.d.hub.pushMovil(driverId, q);
-    this.d.hub.toDriver(driverId, { t: 'trip_state', orderId, status: o.status });
+    this.d.hub.toDriver(driverId, tripMsg(o));
   }
 
   private async rejected(driverId: string, orderId: string, reason: 'rejected' | 'timeout'): Promise<void> {
@@ -164,7 +164,7 @@ export class Dispatcher {
     const o = await this.transition(orderId, { type: step }, driverId);
     if (!o) return;
     if (step !== 'pickup') this.d.hub.pushMovil(driverId, this.d.fleet.setState(driverId, step === 'finish' ? 'free' : 'busy', this.d.now()));
-    this.d.hub.toDriver(driverId, { t: 'trip_state', orderId, status: o.status });
+    this.d.hub.toDriver(driverId, tripMsg(o));
   }
 
   /** Lanza StaleOrder si el pedido no se puede cancelar (la ruta responde 409). */
@@ -178,7 +178,7 @@ export class Dispatcher {
     if (!o.driverId) return;
     if (this.d.fleet.get(o.driverId)?.pendingOfferOrderId === orderId) { this.closeOffer(o.driverId, orderId, 'cancelled'); return; }
     // Ya asignado: el viaje se cae y el móvil queda libre.
-    this.d.hub.toDriver(o.driverId, { t: 'trip_state', orderId, status: o.status });
+    this.d.hub.toDriver(o.driverId, tripMsg(o));
     this.d.hub.pushMovil(o.driverId, this.d.fleet.setState(o.driverId, 'free', this.d.now()));
   }
 
