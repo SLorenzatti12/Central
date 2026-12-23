@@ -56,6 +56,28 @@ describe('OrderForm', () => {
     expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeEnabled();
   });
 
+  it('Enter en una dirección sin ubicar busca; sin resultados o con falla lo dice, y Escape cierra', async () => {
+    apiMock.mockResolvedValueOnce([]).mockRejectedValueOnce(new Offline());
+    render(<OrderForm {...props} online={false} />);
+    await userEvent.type(screen.getByLabelText('Calle'), 'Mitre{enter}');
+    expect(await screen.findByText(/^Sin resultados/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByText(/^Sin resultados/)).toBeNull();
+    await userEvent.type(screen.getByLabelText('Número'), '5{enter}');
+    expect(apiMock).toHaveBeenLastCalledWith('GET', '/geocode?q=Mitre%205');
+    expect(await screen.findByText(/^No se pudo buscar/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Observación'));
+    expect(screen.queryByText(/^No se pudo buscar/)).toBeNull();
+  });
+
+  it('después de cargar, el cursor vuelve al teléfono para el próximo llamado', async () => {
+    apiMock.mockResolvedValue({});
+    render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Calle'), 'Mitre 1{enter}');
+    expect(await screen.findByText('Pedido cargado')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Teléfono')).toHaveFocus());
+  });
+
   it('botón deshabilitado sin punto', async () => {
     render(<OrderForm {...props} />);
     await userEvent.type(screen.getByLabelText('Calle'), 'Algo 1');

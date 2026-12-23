@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@central/core": "workspace:*",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
     "leaflet": "^1.9.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

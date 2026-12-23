@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorText } from './api';
 import type { Live } from './live';
 import type { Exclusion } from '@central/core';
+import { Icon } from './icons';
 import { FILTERS } from './OrderForm';
 import { movilShort } from './movilStatus';
 import { hhmm, hhmmss, km, money, whenLabel } from './time';
@@ -63,6 +64,8 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
   const [events, setEvents] = useState<Ev[]>([]);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const detail = useRef<HTMLTableRowElement>(null);
+  useEffect(() => { detail.current?.scrollIntoView?.({ block: 'nearest' }); }, [panel, cands, events, error]); // la tabla se desplaza por dentro: el detalle no queda tapado
   const actor = (a: string) => (a === 'system' ? 'Sistema' : live.moviles[a]?.label ?? 'Central');
 
   async function run(fn: () => Promise<unknown>) {
@@ -97,13 +100,13 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
         <td>{o.createdByName ?? ''}</td>
         {!manual && <td>{STATUS[o.status]}</td>}
         <td className="acts">
-          {manual && <button onClick={() => open('assign')}>Asignar</button>}
-          <button onClick={() => open('cancel')}>Cancelar</button>
-          <button onClick={() => open('history')}>Historial</button>
+          {manual && <button className="go" aria-expanded={panel === 'assign'} onClick={() => open('assign')}>Asignar</button>}
+          <button className="ghost" aria-label="Historial" title="Historial" aria-expanded={panel === 'history'} onClick={() => open('history')}><Icon name="history" /></button>
+          <button className="ghost" aria-label="Cancelar" title="Cancelar pedido" aria-expanded={panel === 'cancel'} onClick={() => open('cancel')}><Icon name="close" /></button>
         </td>
       </tr>
       {(panel || error) && (
-        <tr className="detail"><td colSpan={manual ? 7 : 11}>
+        <tr className="detail" ref={detail}><td colSpan={manual ? 7 : 11}>
           {panel === 'assign' && cands && (
             <div>
               {cands.degraded && <p>ETA aproximada</p>}
@@ -130,6 +133,7 @@ function Row({ o, live, now, manual }: { o: O; live: Live; now: Date; manual: bo
 }
 
 function Table({ orders, live, now, manual }: { orders: O[]; live: Live; now: Date; manual: boolean }) {
+  if (!orders.length) return <p className="empty">{manual ? 'Nada para despachar a mano' : 'Sin viajes activos'}</p>;
   return (
     <div className="table-wrap">
       <table className="orders">
@@ -154,15 +158,20 @@ export function Orders({ live, now }: { live: Live; now: Date }) {
   }, [alarm, silencedUntil]);
 
   return (
-    <section>
+    <section className="orders-pane">
+      <div className="block">
       <div className="head">
-        <h2 className={alarm ? 'alarma' : undefined}>Despacho manual</h2>
+        {/* key: el punto late unos segundos cada vez que cambia la cantidad, y después queda fijo */}
+        <h2 className={alarm ? 'alarma' : undefined}>{alarm && <i key={manual.length} aria-hidden="true" />}Despacho manual</h2>
         <span>Pendientes: {manual.length}</span>
         {alarm && <button onClick={() => setSilencedUntil(Date.now() + 120_000)}>Silenciar 2 min</button>}
       </div>
       <Table orders={manual} live={live} now={now} manual />
+      </div>
+      <div className="block">
       <div className="head"><h2>Activos</h2><span>Total: {active.length}</span></div>
       <Table orders={active} live={live} now={now} manual={false} />
+      </div>
     </section>
   );
 }

@@ -56,6 +56,7 @@ describe('App', () => {
     render(<App />);
     await submit();
     await userEvent.click(await screen.findByRole('button', { name: 'Administración' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lugares' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Marcar punto' }));
     expect(screen.getByText('mapa-pick')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Operación' }));
@@ -72,6 +73,18 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Despacho manual', hidden: true })).toHaveClass('alarma');
     await userEvent.click(screen.getByRole('button', { name: 'Operación' }));
     expect(screen.getByLabelText('Calle')).toHaveValue('Mitre 100');
+    liveBox.orders = {};
+  });
+
+  it('Sanciones tiene su pestaña, también para el operador, y avisa si queda despacho manual', async () => {
+    liveBox.orders = { o1: { id: 'o1', status: 'manual', address: 'X', createdAt: '2026-12-21T12:00:00.000Z' } };
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'operator' }));
+    render(<App />);
+    await submit();
+    expect(screen.queryByRole('button', { name: 'Sancionar' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sanciones' }));
+    expect(screen.getByRole('button', { name: 'Sancionar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Operación' })).toHaveTextContent('Operación1');
     liveBox.orders = {};
   });
 

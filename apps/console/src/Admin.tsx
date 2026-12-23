@@ -24,7 +24,7 @@ const toggle = (l: string[], v: string, on: boolean) => (on ? [...l, v] : l.filt
 
 function Checks({ options, value, onChange }: { options: [string, string][]; value: string[]; onChange: (v: string[]) => void }) {
   return <>{options.map(([v, l]) => (
-    <label key={v}><input type="checkbox" checked={value.includes(v)} onChange={(e) => onChange(toggle(value, v, e.target.checked))} /> {l}</label>
+    <label key={v} className="chip"><input type="checkbox" checked={value.includes(v)} onChange={(e) => onChange(toggle(value, v, e.target.checked))} />{l}</label>
   ))}</>;
 }
 const attrOptions = (allowed: string[]) => FILTERS.filter(([v]) => allowed.includes(v)).map(([v, l]) => [v, l] as [string, string]);
@@ -51,22 +51,21 @@ function Drivers({ vehicles }: { vehicles: Vehicle[] }) {
 
   return (
     <section>
-      <h3>Choferes</h3>
-      <ul>{list.map((x) => (
-        <li key={x.id}><button type="button" onClick={() => { setD({ ...x, password: '' }); setMsg(''); }}>{x.name}{x.active ? '' : ' (inactivo)'}</button></li>
+      <ul className="picks">{list.map((x) => (
+        <li key={x.id}><button type="button" aria-pressed={d.id === x.id} onClick={() => { setD({ ...x, password: '' }); setMsg(''); }}>{x.name}{x.active ? '' : ' (inactivo)'}</button></li>
       ))}</ul>
       <form onSubmit={save}>
-        <label>Usuario <input value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} /></label>
-        <label>Nombre <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} /></label>
-        <label>{d.id ? 'Nueva contraseña' : 'Contraseña'} <input type="password" value={d.password} onChange={(e) => setD({ ...d, password: e.target.value })} /></label>
+        <label className="field"><span>Usuario</span><input value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} /></label>
+        <label className="field"><span>Nombre</span><input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} /></label>
+        <label className="field"><span>{d.id ? 'Nueva contraseña' : 'Contraseña'}</span><input autoComplete="new-password" type="password" value={d.password} onChange={(e) => setD({ ...d, password: e.target.value })} /></label>
         <fieldset><legend>Atributos del chofer</legend>
           <Checks options={attrOptions(DRIVER_ATTRS)} value={d.attrs} onChange={(attrs) => setD({ ...d, attrs })} />
         </fieldset>
         <fieldset><legend>Autos habilitados</legend>
           <Checks options={vehicles.map((v) => [v.id, `${v.label} (${v.plate})`])} value={d.vehicleIds} onChange={(vehicleIds) => setD({ ...d, vehicleIds })} />
         </fieldset>
-        <label><input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} /> Chofer activo</label>
-        <button type="submit" disabled={!d.username || !d.name || (!d.id && !d.password)}>Guardar chofer</button>
+        <label className="chip"><input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} />Chofer activo</label>
+        <button type="submit" className="go" disabled={!d.username || !d.name || (!d.id && !d.password)}>Guardar chofer</button>
         {d.id && <button type="button" onClick={() => setD(blank)}>Nuevo chofer</button>}
         {msg && <p role="status">{msg}</p>}
       </form>
@@ -93,18 +92,17 @@ function Vehicles({ list, reload }: { list: Vehicle[]; reload: () => void }) {
 
   return (
     <section>
-      <h3>Autos</h3>
-      <ul>{list.map((x) => (
-        <li key={x.id}><button type="button" onClick={() => { setV(x); setMsg(''); }}>{x.label} ({x.plate}){x.active ? '' : ' (inactivo)'}</button></li>
+      <ul className="picks">{list.map((x) => (
+        <li key={x.id}><button type="button" aria-pressed={v.id === x.id} onClick={() => { setV(x); setMsg(''); }}>{x.label} ({x.plate}){x.active ? '' : ' (inactivo)'}</button></li>
       ))}</ul>
       <form onSubmit={save}>
-        <label>Patente <input value={v.plate} onChange={(e) => setV({ ...v, plate: e.target.value })} /></label>
-        <label>Etiqueta <input value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} /></label>
+        <label className="field"><span>Patente</span><input value={v.plate} onChange={(e) => setV({ ...v, plate: e.target.value })} /></label>
+        <label className="field"><span>Etiqueta</span><input value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} /></label>
         <fieldset><legend>Atributos del auto</legend>
           <Checks options={attrOptions(VEHICLE_ATTRS)} value={v.attrs} onChange={(attrs) => setV({ ...v, attrs })} />
         </fieldset>
-        <label><input type="checkbox" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} /> Auto activo</label>
-        <button type="submit" disabled={!v.plate || !v.label}>Guardar auto</button>
+        <label className="chip"><input type="checkbox" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />Auto activo</label>
+        <button type="submit" className="go" disabled={!v.plate || !v.label}>Guardar auto</button>
         {v.id && <button type="button" onClick={() => setV(blank)}>Nuevo auto</button>}
         {msg && <p role="status">{msg}</p>}
       </form>
@@ -143,15 +141,16 @@ function Places({ onPickRequest }: { onPickRequest: PickRequest }) {
 
   return (
     <section>
-      <h3>Lugares</h3>
-      <label>Buscar lugar <input value={q} onChange={(e) => { setQ(e.target.value); void load(e.target.value); }} /></label>
-      <ul>{list.map((x) => <li key={x.id}><button type="button" onClick={() => { setP(x); setMsg(''); }}>{x.name}</button></li>)}</ul>
+      <div className="find">
+      <label className="field"><span>Buscar lugar</span><input value={q} onChange={(e) => { setQ(e.target.value); void load(e.target.value); }} /></label>
+      <ul className="picks">{list.map((x) => <li key={x.id}><button type="button" aria-pressed={p.id === x.id} onClick={() => { setP(x); setMsg(''); }}>{x.name}</button></li>)}</ul>
+      </div>
       <form onSubmit={save}>
-        <label>Nombre del lugar <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
-        <label>Dirección del lugar <input value={p.address} onChange={(e) => setP({ ...p, address: e.target.value })} /></label>
+        <label className="field"><span>Nombre del lugar</span><input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
+        <label className="field"><span>Dirección del lugar</span><input value={p.address} onChange={(e) => setP({ ...p, address: e.target.value })} /></label>
         <button type="button" onClick={() => onPickRequest((pt) => { setP((x) => ({ ...x, lat: pt.lat, lon: pt.lon })); return false; })}>Marcar punto</button>
         {p.lat !== null && <p>Punto marcado</p>}
-        <button type="submit" disabled={!p.name || !p.address || p.lat === null}>Guardar lugar</button>
+        <button type="submit" className="go" disabled={!p.name || !p.address || p.lat === null}>Guardar lugar</button>
         {p.id && <button type="button" onClick={remove}>Eliminar lugar</button>}
         {p.id && <button type="button" onClick={() => setP(blank)}>Nuevo lugar</button>}
         {msg && <p role="status">{msg}</p>}
@@ -192,17 +191,16 @@ function Params({ onPickRequest }: { onPickRequest: PickRequest }) {
     } catch (err) { setMsg(errorText(err)); }
   }
 
-  if (!cfg) return <section><h3>Parámetros</h3>{msg && <p role="status">{msg}</p>}</section>;
+  if (!cfg) return <section>{msg && <p role="status">{msg}</p>}</section>;
   return (
     <section>
-      <h3>Parámetros</h3>
-      <form onSubmit={save}>
+      <form className="params" onSubmit={save}>
         {PARAMS.map(([k, l]) => (
-          <label key={k}>{l} <input type="number" value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} /></label>
+          <label className="field" key={k}><span>{l}</span><input type="number" value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} /></label>
         ))}
         <button type="button" onClick={markZone}>Marcar zona</button>
         <p>{zone.length ? `Zona nueva: ${zone.length}/4 puntos` : `Zona actual: ${cfg.centralZone.length} puntos`}</p>
-        <button type="submit">Guardar parámetros</button>
+        <button type="submit" className="go">Guardar parámetros</button>
         {msg && <p role="status">{msg}</p>}
       </form>
     </section>
@@ -213,12 +211,20 @@ export function Admin({ onPickRequest }: { onPickRequest: PickRequest }) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const reload = () => { void api<Vehicle[]>('GET', '/admin/vehicles').then(setVehicles).catch(() => {}); };
   useEffect(reload, []);
+  const [view, setView] = useState('Choferes');
+  // todas montadas: cambiar de vista no pierde lo que se estaba editando
+  const views = {
+    Choferes: <Drivers vehicles={vehicles} />,
+    Autos: <Vehicles list={vehicles} reload={reload} />,
+    Lugares: <Places onPickRequest={onPickRequest} />,
+    Parámetros: <Params onPickRequest={onPickRequest} />,
+  };
   return (
-    <div className="admin">
-      <Drivers vehicles={vehicles} />
-      <Vehicles list={vehicles} reload={reload} />
-      <Places onPickRequest={onPickRequest} />
-      <Params onPickRequest={onPickRequest} />
+    <div className="admin page">
+      <div className="seg" role="group" aria-label="Qué administrar">
+        {Object.keys(views).map((v) => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v}</button>)}
+      </div>
+      {Object.entries(views).map(([v, el]) => <div className="pane" key={v} hidden={view !== v}>{el}</div>)}
     </div>
   );
 }
