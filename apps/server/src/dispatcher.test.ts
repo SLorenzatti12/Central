@@ -61,9 +61,9 @@ describe('dispatcher', () => {
     const o = await order();
     await d.dispatch(o.id);
     const r = (await getOrder(sql, o.id))!;
-    expect(r).toMatchObject({ status: 'offered', driverId: 'd2', offerDeadline: at(60) });
+    expect(r).toMatchObject({ status: 'offered', driverId: 'd2', offerDeadline: at(15) });
     expect(app.fleet.get('d2')!.pendingOfferOrderId).toBe(o.id);
-    expect(offersTo('d2')).toEqual([{ t: 'offer', orderId: o.id, address: 'Calle 1', pickup: { lat: 1, lon: 5 }, observation: null, payment: 'cash', scheduledAt: null, deadline: at(60).toISOString() }]);
+    expect(offersTo('d2')).toEqual([{ t: 'offer', orderId: o.id, address: 'Calle 1', pickup: { lat: 1, lon: 5 }, observation: null, payment: 'cash', scheduledAt: null, deadline: at(15).toISOString() }]);
     expect(toOps.some(m => m.t === 'order' && m.order.status === 'offered')).toBe(true);
   });
 
@@ -161,9 +161,9 @@ describe('dispatcher', () => {
     movil('d1', { lat: 0.5, lon: 5 });
     const o = await order();
     await d.dispatch(o.id);
-    now = at(30); await d.runTickOnce();
+    now = at(14); await d.runTickOnce();
     expect(await status(o.id)).toBe('offered');
-    now = at(31); await d.runTickOnce();
+    now = at(2); await d.runTickOnce();
     expect(await status(o.id)).toBe('manual');
     expect(await rejections('d1')).toBe(1);
     expect(app.fleet.get('d1')!.pendingOfferOrderId).toBeNull();
@@ -208,7 +208,7 @@ describe('dispatcher', () => {
     movil('d1', { lat: 0.5, lon: 5 });
     const o = await order({ status: 'manual', everManual: true });
     await d.manualAssign(o.id, 'd1', 'op1');
-    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'offered', driverId: 'd1', offerDeadline: at(60) });
+    expect((await getOrder(sql, o.id))!).toMatchObject({ status: 'offered', driverId: 'd1', offerDeadline: at(15) });
     expect(offersTo('d1')).toHaveLength(1);
     await d.reply('d1', o.id, false);
     expect(await status(o.id)).toBe('manual');

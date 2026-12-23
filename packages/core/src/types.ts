@@ -29,7 +29,7 @@ export interface DispatchConfig {
 }
 
 export const DEFAULT_CONFIG: DispatchConfig = {
-  offerTimeoutSec: 60, scheduledLeadMin: 15, signalLostAfterSec: 45,
+  offerTimeoutSec: 15, scheduledLeadMin: 15, signalLostAfterSec: 45,
   autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 15,
   centralZone: [],
 };
