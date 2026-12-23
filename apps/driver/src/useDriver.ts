@@ -2,6 +2,7 @@ import type { DriverMsg } from '@central/core';
 import Constants from 'expo-constants';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { api } from './api';
 import { Conn } from './conn';
 import { shouldSendFix } from './rules';
@@ -22,6 +23,7 @@ export function useDriver(session: Session, onLogout: () => void) {
   const live = useRef<{ s: DriverState; fix: Fix | null }>({ s, fix });
   live.current = { s, fix };
   const lastSent = useRef<{ lat: number; lon: number; at: number } | null>(null);
+  const away = useRef(false);
   const logoutRef = useRef(onLogout);
   logoutRef.current = onLogout;
 
@@ -38,6 +40,22 @@ export function useDriver(session: Session, onLogout: () => void) {
     return () => { c.stop(); conn.current = null; };
   }, [session.token]);
 
+  // Fuera de la app el teléfono la congela: se avisa a la central para que no le ofrezca viajes que no vería.
+  // 'inactive' (centro de control, una llamada que entra) no cuenta: la app sigue andando.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background' && !away.current) {
+        away.current = true;
+        conn.current?.send({ t: 'away' });
+      } else if (st === 'active' && away.current) {
+        away.current = false;
+        dispatch({ t: 'back' });
+        conn.current?.resume();
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     let sub: Location.LocationSubscription | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -48,6 +66,7 @@ export function useDriver(session: Session, onLogout: () => void) {
       if (perm.status !== 'granted') { setGpsError('Activá la ubicación para recibir viajes'); return; }
       setGpsError(null);
       const push = (p: Fix) => {
+        if (away.current) return; // una lectura tardía lo mostraría con señal
         const now = Date.now();
         if (!shouldSendFix(lastSent.current, p, now)) return;
         if (conn.current?.send({ t: 'fix', ...p })) lastSent.current = { ...p, at: now };

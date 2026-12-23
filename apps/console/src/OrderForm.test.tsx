@@ -471,7 +471,7 @@ describe('OrderForm', () => {
       server({ fare: 6270, distanceM: 350 });
       render(<OrderForm {...props} pick={P} />);
       await userEvent.type(screen.getByLabelText('Calle'), 'Mitre 100');
-      await userEvent.type(screen.getByLabelText('Destino'), 'termi');
+      await userEvent.type(screen.getByLabelText('Destino (si lo dice)'), 'termi');
       expect(fares()).toHaveLength(0);
       await userEvent.click(screen.getByRole('button', { name: 'Buscar destino' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Terminal' }));
@@ -480,7 +480,7 @@ describe('OrderForm', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
       await waitFor(() => expect(orders()).toHaveLength(1));
       expect(orders()[0]![2]).toMatchObject({ destination: 'Terminal', dropoff: D });
-      expect(screen.getByLabelText('Destino')).toHaveValue('');
+      expect(screen.getByLabelText('Destino (si lo dice)')).toHaveValue('');
       expect(screen.queryByText(/Importe/)).toBeNull();
     });
 
@@ -490,7 +490,7 @@ describe('OrderForm', () => {
       render(<OrderForm {...props} pick={P} onPickDropoff={(h) => { mark = h; }} />);
       await userEvent.click(screen.getByRole('button', { name: 'Marcar destino en el mapa' }));
       act(() => { expect(mark!(D)).toBe(false); });
-      await userEvent.type(screen.getByLabelText('Destino'), 'Casa');
+      await userEvent.type(screen.getByLabelText('Destino (si lo dice)'), 'Casa');
       expect(await screen.findByText('$ 2.200')).toBeInTheDocument();
       expect(fares()).toHaveLength(1);
       await userEvent.click(screen.getByRole('button', { name: 'Quitar destino' }));

@@ -24,6 +24,7 @@ describe('hasSignal', () => {
     expect(hasSignal(mkMovil({ lastFix: { at: ago(46), pos } }), now, cfg)).toBe(false);
     expect(hasSignal(mkMovil({ lastFix: null }), now, cfg)).toBe(false);
     expect(hasSignal(mkMovil({ connected: false }), now, cfg)).toBe(false);
+    expect(hasSignal(mkMovil({ away: true }), now, cfg)).toBe(false);
   });
 });
 

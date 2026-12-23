@@ -41,6 +41,7 @@ export interface Movil {
   driverId: string; vehicleId: string; driverAttrs: Filter[]; vehicleAttrs: Filter[];
   state: 'free' | 'busy'; connected: boolean; lastFix: { at: Date; pos: LatLon } | null;
   pendingOfferOrderId: string | null; alert: boolean; // alert: alarma silenciosa abierta
+  away?: boolean; // salió de la app: sin señal hasta que mande otra posición
 }
 
 /** Alarma silenciosa de un chofer. `label`, `ackedBy` y `closedBy` se copian al momento. */

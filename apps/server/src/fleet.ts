@@ -10,7 +10,7 @@ export class Fleet {
   connect(driverId: string, vehicleId: string, attrs: { driver: Filter[]; vehicle: Filter[] }, label: string, plate = ''): Movil {
     const prev = this.moviles.get(driverId);
     const m: Movil = prev
-      ? { ...prev, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, connected: true }
+      ? { ...prev, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, connected: true, away: false }
       : { driverId, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, state: 'free', connected: true, lastFix: null, pendingOfferOrderId: null, alert: false };
     this.moviles.set(driverId, m); this.labels.set(driverId, label); this.plates.set(driverId, plate);
     return m;
@@ -25,7 +25,7 @@ export class Fleet {
 
   /** Devuelven true si la fila cambió. */
   fix(driverId: string, pos: LatLon, now: Date): boolean {
-    const m = this.patch(driverId, { lastFix: { at: now, pos } });
+    const m = this.patch(driverId, { lastFix: { at: now, pos }, away: false });
     return !!m && this.refreshQueue(m, pos, now);
   }
 
@@ -41,6 +41,8 @@ export class Fleet {
   }
 
   setPendingOffer(driverId: string, orderId: string | null): void { this.patch(driverId, { pendingOfferOrderId: orderId }); }
+  /** Salió de la app: sin señal ya, sin esperar a que venza la última posición. Conserva su lugar en la fila. */
+  setAway(driverId: string): void { this.patch(driverId, { away: true }); }
   setAlert(driverId: string, alert: boolean): void { this.patch(driverId, { alert }); }
   list(): Movil[] { return [...this.moviles.values()]; }
   get(driverId: string): Movil | undefined { return this.moviles.get(driverId); }

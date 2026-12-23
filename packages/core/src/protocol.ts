@@ -5,6 +5,7 @@ import type { QueueEntry } from './queue.js';
 export type DriverMsg =
   | { t: 'fix'; lat: number; lon: number }
   | { t: 'state'; state: 'free' | 'busy' }
+  | { t: 'away' } // salió de la app o bloqueó el teléfono
   | { t: 'offer_reply'; orderId: string; accept: boolean }
   | { t: 'trip'; orderId: string; step: 'start_route' | 'pickup' | 'finish' }
   | { t: 'alert'; agoSec: number }; // hace cuánto se apretó: no depende del reloj del teléfono
@@ -52,6 +53,8 @@ export function parseDriverMsg(raw: string): DriverMsg | null {
       return inRange(m.lat, 90) && inRange(m.lon, 180) ? { t: 'fix', lat: m.lat, lon: m.lon } : null;
     case 'state':
       return m.state === 'free' || m.state === 'busy' ? { t: 'state', state: m.state } : null;
+    case 'away':
+      return { t: 'away' };
     case 'offer_reply':
       return id(m.orderId) && typeof m.accept === 'boolean' ? { t: 'offer_reply', orderId: m.orderId, accept: m.accept } : null;
     case 'trip':

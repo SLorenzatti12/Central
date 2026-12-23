@@ -78,6 +78,19 @@ describe('hub', () => {
     expect((await o.waitFor('movil')).movil.signal).toBeDefined();
   });
 
+  it('al salir de la app queda sin señal en el acto, sin perder la fila; vuelve con otra posición o al reconectarse', async () => {
+    const o = await connect(opTok); await o.waitFor('snapshot');
+    const d = await connect(drTok);
+    const send = async (m: object) => { d.ws.send(JSON.stringify(m)); await tick(); return o.msgs.filter(x => x.t === 'movil').at(-1)!.movil; };
+    expect(await send({ t: 'fix', lat: 0.5, lon: 0.5 })).toMatchObject({ signal: true });
+    expect(await send({ t: 'away' })).toMatchObject({ connected: true, signal: false });
+    expect(app.fleet.queue()).toHaveLength(1);
+    expect(await send({ t: 'fix', lat: 0.5, lon: 0.5 })).toMatchObject({ signal: true });
+    await send({ t: 'away' });
+    await connect(drTok); await tick();
+    expect(o.msgs.filter(x => x.t === 'movil').at(-1)!.movil).toMatchObject({ signal: true });
+  });
+
   it('driver reconnect keeps queue place and re-sends pending offer', async () => {
     const d = await connect(drTok); await tick();
     d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();

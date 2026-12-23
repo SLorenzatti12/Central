@@ -52,6 +52,13 @@ export class Conn {
     if (s) { s.onopen = s.onmessage = s.onclose = null; s.close(); }
   }
 
+  /** Al volver a la app: el socket pudo morir sin avisar. No hace nada si la sesión se abrió en otro teléfono. */
+  resume(): void {
+    if (this.stopped) return;
+    this.stop();
+    this.start();
+  }
+
   send(m: DriverMsg): boolean {
     const s = this.sock;
     if (!s || (s.readyState !== undefined && s.readyState !== OPEN)) return false;
@@ -84,7 +91,7 @@ export class Conn {
       if (this.sock !== w) return;
       this.sock = null;
       if (e.code === 4401 || e.code === 4001) { this.o.onLogout(); return; } // sesión inválida / cerrada
-      if (e.code === 4000) { this.o.dispatch({ t: 'conn', conn: 'replaced' }); return; }
+      if (e.code === 4000) { this.stopped = true; this.o.dispatch({ t: 'conn', conn: 'replaced' }); return; }
       this.o.dispatch({ t: 'conn', conn: 'offline' });
       if (this.stopped) return;
       this.timer = setTimeout(() => this.connect(), this.delay);
