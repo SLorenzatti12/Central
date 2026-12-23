@@ -183,7 +183,7 @@ describe('hub', () => {
     try {
       await app.ready();
       const d = await connect(drTok);
-      expect(await d.waitFor('trip_state')).toEqual({ t: 'trip_state', orderId: 'o1', status: 'on_board', destination: 'Terminal', dropoff: { lat: 0.6, lon: 0.6 }, fare: 6270, finalFare: null, prepaid: false });
+      expect(await d.waitFor('trip_state')).toEqual({ t: 'trip_state', orderId: 'o1', status: 'on_board', destination: 'Terminal', dropoff: { lat: 0.6, lon: 0.6 }, fare: 6270, prepaid: false });
       expect(app.fleet.get('d1')?.state).toBe('busy');
       d.ws.send(JSON.stringify({ t: 'fix', lat: 0.5, lon: 0.5 })); await tick();
       expect(app.fleet.queue()).toEqual([]);

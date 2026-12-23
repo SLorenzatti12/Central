@@ -51,14 +51,14 @@ function server(s: DriverState, m: ToDriver): DriverState {
       if (m.reason === 'accepted') return { ...s, offer: null }; // el viaje llega por trip_state
       return { ...s, offer: null, pending: false, note: CLOSED_NOTE[m.reason] };
     case 'trip_state': {
-      if (m.status === 'finished') return { ...s, trip: null, done: s.trip && { ...s.trip, fare: m.fare, finalFare: m.finalFare, prepaid: m.prepaid }, free: true, pending: false };
+      if (m.status === 'finished') return { ...s, trip: null, done: s.trip && { ...s.trip, fare: m.fare, prepaid: m.prepaid }, free: true, pending: false };
       if (m.status === 'cancelled') return { ...s, trip: null, free: true, pending: false, note: 'La central canceló el viaje' };
       if (s.trip?.orderId === m.orderId) return { ...s, trip: { ...s.trip, status: m.status }, free: false, pending: false };
       const o = s.lastOffer;
       if (o?.orderId === m.orderId) {
         const { orderId, address, pickup, observation, payment, scheduledAt } = o;
-        const { status, destination, dropoff, fare, finalFare, prepaid } = m;
-        return { ...s, trip: { orderId, status, address, pickup, observation, payment, scheduledAt, destination, dropoff, fare, finalFare, prepaid }, free: false, pending: false };
+        const { status, destination, dropoff, fare, prepaid } = m;
+        return { ...s, trip: { orderId, status, address, pickup, observation, payment, scheduledAt, destination, dropoff, fare, prepaid }, free: false, pending: false };
       }
       return s; // pedido desconocido: Conn vuelve a pedir /driver/me
     }

@@ -17,7 +17,7 @@ export const offerMsg = (o: Order): Extract<ToDriver, { t: 'offer' }> => ({
   scheduledAt: o.scheduledAt?.toISOString() ?? null, deadline: o.offerDeadline!.toISOString(),
 });
 
-export const tripInfo = ({ destination, dropoff, fare, finalFare, prepaid }: Order): TripInfo => ({ destination, dropoff, fare, finalFare, prepaid });
+export const tripInfo = ({ destination, dropoff, fare, prepaid }: Order): TripInfo => ({ destination, dropoff, fare, prepaid });
 export const tripMsg = (o: Order): ToDriver => ({ t: 'trip_state', orderId: o.id, status: o.status, ...tripInfo(o) });
 
 type DriverHandler = (driverId: string, m: DriverMsg) => Promise<void>;
