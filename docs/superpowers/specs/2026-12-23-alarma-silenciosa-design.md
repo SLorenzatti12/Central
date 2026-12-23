@@ -6,8 +6,9 @@ Aprobado por el usuario el 2026-12-23, con un cambio: sin sirena, "con un cartel
 Que un chofer en una situación de inseguridad avise a la central sin que lo note quien está con él.
 
 ## Chofer
-- Punto chico arriba a la derecha, siempre alcanzable (también sobre una oferta o los mensajes). Se mantiene apretado 2 segundos.
-- El teléfono no suena, no vibra ni muestra carteles. El punto cambia de color cuando la central recibió el aviso.
+- Botón grande con el símbolo de peligro (⚠️), abajo a la derecha, al lado de LIBRE/OCUPADO y en el mismo lugar en todas las pantallas. Se mantiene apretado 2 segundos.
+  - Cambio del usuario tras probarlo en el iPhone (2026-12-23): el punto chico de arriba "se pierde"; en una emergencia tiene que estar a la vista. A cambio, quien mire la pantalla puede reconocerlo.
+- El teléfono no suena, no vibra ni muestra carteles. El botón pasa de borde rojo a azul cuando la central recibió el aviso.
 - Sin conexión, el aviso queda guardado en el teléfono (aunque se cierre la app) y se reintenta hasta que la central lo recibe, con la hora en que se apretó.
 - Mientras la alerta está abierta no le entran ofertas, porque suenan. Si tenía una sonando, se cierra y el pedido pasa a manual, sin contarle un rechazo.
 - El chofer no puede cancelarla: podrían obligarlo.
@@ -26,7 +27,7 @@ Sólo el propio chofer (su conexión) crea la suya; sólo operadores y admin la 
 - Sin sirena, si nadie mira la consola la alerta puede pasar inadvertida (decisión del usuario).
 
 ## Alternativas descartadas
-- Botón rotulado o rojo: delata al chofer.
+- Punto chico y disimulado: se probó y no se encuentra cuando hace falta.
 - Mandarla como mensaje común: se pierde entre los demás y no frena las ofertas.
 
 ## Fuera de alcance

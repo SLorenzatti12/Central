@@ -55,7 +55,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - **Destino e importe final** (#12). Diseño: `docs/superpowers/specs/2026-12-23-importe-final-design.md`. Migración 007.
   - El chofer ve destino e importe estimado recién al aceptar; al finalizar, un importe por GPS (reemplazado: ver tickera en Decisiones).
 - **Alarma silenciosa** (#13). Diseño: `docs/superpowers/specs/2026-12-23-alarma-silenciosa-design.md`. Migración 008.
-  - Chofer: punto arriba a la derecha, 2 s apretado. Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
+  - Chofer: botón grande con ⚠️ al lado de LIBRE, 2 s apretado (era un punto arriba; cambiado tras la prueba). Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
 - **Rediseño de la consola** (#14). Diseño: `docs/superpowers/specs/2026-12-23-consola-rediseno-design.md`.
   - Todo en una pantalla, Sanciones en su pestaña, mapa aparte a todo el ancho, y número o patente en el mapa.
   - Las direcciones buscadas quedan en calle y altura ("Belgrano" / "1500"). Se sacó el pitido de despacho manual.

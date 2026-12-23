@@ -5,7 +5,7 @@ import { MapWeb } from '../MapWeb';
 import { fareLabel, finalLabel, meterAmount, money, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
 import { Messages } from './Messages';
 import { Offer } from './Offer';
-import { SilentAlert } from './SilentAlert';
+import { ALARM, SilentAlert } from './SilentAlert';
 import type { useDriver } from '../useDriver';
 
 type Driver = ReturnType<typeof useDriver>;
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   meter: { marginTop: 4, marginBottom: 4, borderWidth: 1, borderColor: '#93c5fd', borderRadius: 12, backgroundColor: '#fff', color: '#111', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18 },
   tripBtn: { marginTop: 8, backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 18, alignItems: 'center' },
   tripBtnText: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  state: { margin: 16, borderRadius: 16, paddingVertical: 28, alignItems: 'center' },
+  state: { margin: 16, marginRight: ALARM.right, borderRadius: 16, height: 90, justifyContent: 'center', alignItems: 'center' },
   stateText: { fontSize: 28, fontWeight: '800' },
   disabled: { opacity: 0.5 },
   link: { color: '#1a73e8', textAlign: 'center', fontSize: 16, paddingBottom: 16 },
