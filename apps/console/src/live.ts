@@ -1,4 +1,4 @@
-import type { MessageView, MovilView, Order, QueueEntry, Sanction, ToOperator } from '@central/core';
+import type { Alert, MessageView, MovilView, Order, QueueEntry, Sanction, ToOperator } from '@central/core';
 import type { Wire } from './api';
 
 export interface Live {
@@ -6,12 +6,13 @@ export interface Live {
   orders: Record<string, Wire<Order>>;
   queue: Wire<QueueEntry>[];
   sanctions: Record<string, Wire<Sanction>>;
+  alerts: Record<string, Wire<Alert>>;
   messages: MessageView[];
   queueConfirm: { orderId: string; driverId: string } | null;
   warnings: string[];
 }
 
-export const EMPTY: Live = { moviles: {}, orders: {}, queue: [], sanctions: {}, messages: [], queueConfirm: null, warnings: [] };
+export const EMPTY: Live = { moviles: {}, orders: {}, queue: [], sanctions: {}, alerts: {}, messages: [], queueConfirm: null, warnings: [] };
 
 const byKey = <T,>(xs: T[], key: (x: T) => string): Record<string, T> => Object.fromEntries(xs.map((x) => [key(x), x]));
 const without = <T,>(r: Record<string, T>, k: string): Record<string, T> => {
@@ -24,7 +25,7 @@ const live = (o: Wire<Order>) => o.status !== 'finished' && o.status !== 'cancel
 export function apply(s: Live, m: Wire<ToOperator>): Live {
   switch (m.t) {
     case 'snapshot':
-      return { ...s, moviles: byKey(m.moviles, (x) => x.driverId), orders: byKey(m.orders.filter(live), (x) => x.id), queue: m.queue, sanctions: byKey(m.sanctions, (x) => x.id) };
+      return { ...s, moviles: byKey(m.moviles, (x) => x.driverId), orders: byKey(m.orders.filter(live), (x) => x.id), queue: m.queue, sanctions: byKey(m.sanctions, (x) => x.id), alerts: byKey(m.alerts, (x) => x.id) };
     case 'order':
       return live(m.order)
         ? { ...s, orders: { ...s.orders, [m.order.id]: m.order } }
@@ -37,6 +38,8 @@ export function apply(s: Live, m: Wire<ToOperator>): Live {
       return { ...s, queue: m.queue };
     case 'sanction':
       return { ...s, sanctions: m.sanction.liftedAt !== null ? without(s.sanctions, m.sanction.id) : { ...s.sanctions, [m.sanction.id]: m.sanction } };
+    case 'alert':
+      return { ...s, alerts: m.alert.closedAt !== null ? without(s.alerts, m.alert.id) : { ...s.alerts, [m.alert.id]: m.alert } };
     case 'message':
       return { ...s, messages: [...s.messages, m.msg].slice(-200) };
     case 'queue_confirm':

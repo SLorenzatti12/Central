@@ -1,4 +1,4 @@
-import type { LatLon, Order, OrderStatus, Movil, Payment, Sanction } from './types.js';
+import type { Alert, LatLon, Order, OrderStatus, Movil, Payment, Sanction } from './types.js';
 import type { QueueEntry } from './queue.js';
 
 // chofer → servidor
@@ -6,7 +6,8 @@ export type DriverMsg =
   | { t: 'fix'; lat: number; lon: number }
   | { t: 'state'; state: 'free' | 'busy' }
   | { t: 'offer_reply'; orderId: string; accept: boolean }
-  | { t: 'trip'; orderId: string; step: 'start_route' | 'pickup' | 'finish' };
+  | { t: 'trip'; orderId: string; step: 'start_route' | 'pickup' | 'finish' }
+  | { t: 'alert'; agoSec: number }; // hace cuánto se apretó: no depende del reloj del teléfono
 
 /** Lo que el chofer ve recién al aceptar; la oferta no lo lleva, para que no rechace por destino o importe. */
 export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'finalFare' | 'prepaid'>;
@@ -17,15 +18,17 @@ export type ToDriver =
   | { t: 'offer_closed'; orderId: string; reason: 'accepted' | 'rejected' | 'timeout' | 'cancelled' }
   | { t: 'trip_state'; orderId: string; status: OrderStatus } & TripInfo
   | { t: 'message'; msg: MessageView }
-  | { t: 'sanctioned'; until: string | null };
+  | { t: 'sanctioned'; until: string | null }
+  | { t: 'alert'; active: boolean }; // la central la recibió / la cerró
 
 // servidor → operador
 export type ToOperator =
-  | { t: 'snapshot'; moviles: MovilView[]; orders: Order[]; queue: QueueEntry[]; sanctions: Sanction[] }
+  | { t: 'snapshot'; moviles: MovilView[]; orders: Order[]; queue: QueueEntry[]; sanctions: Sanction[]; alerts: Alert[] }
   | { t: 'movil'; movil: MovilView } | { t: 'movil_gone'; driverId: string }
   | { t: 'order'; order: Order } | { t: 'queue'; queue: QueueEntry[] }
   | { t: 'queue_confirm'; orderId: string; driverId: string }
   | { t: 'sanction'; sanction: Sanction } | { t: 'message'; msg: MessageView }
+  | { t: 'alert'; alert: Alert }
   | { t: 'warning'; text: string };
 
 /** Viaje en curso del chofer, como lo devuelve GET /driver/me. */
@@ -54,6 +57,8 @@ export function parseDriverMsg(raw: string): DriverMsg | null {
     case 'trip':
       return id(m.orderId) && (m.step === 'start_route' || m.step === 'pickup' || m.step === 'finish')
         ? { t: 'trip', orderId: m.orderId, step: m.step } : null;
+    case 'alert':
+      return inRange(m.agoSec, 86_400) && m.agoSec >= 0 ? { t: 'alert', agoSec: m.agoSec } : null;
     default: return null;
   }
 }

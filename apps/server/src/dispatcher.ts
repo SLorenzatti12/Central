@@ -4,6 +4,7 @@ import type { EtaProvider } from './eta.js';
 import type { Fleet } from './fleet.js';
 import { offerMsg, tripMsg, type Hub } from './hub.js';
 import { getConfig } from './repos/config.js';
+import { raiseAlert } from './repos/alerts.js';
 import { fixesBetween } from './repos/fixes.js';
 import { StaleOrder, dueScheduled, expiredOffers, getOrder, orderEvents, stalePending, transitionOrder } from './repos/orders.js';
 import { activeSanctions, insertSanction, lastAutoSanctionFrom, recordRejection, rejectionsSince } from './repos/sanctions.js';
@@ -122,7 +123,7 @@ export class Dispatcher {
       const order = await getOrder(sql, orderId);
       if (order?.status !== 'manual') throw new Conflict('not_manual');
       const m = fleet.get(driverId);
-      if (!m || !m.connected || m.state !== 'free') throw new Conflict('movil_unavailable');
+      if (!m || !m.connected || m.alert || m.state !== 'free') throw new Conflict('movil_unavailable');
       if (m.pendingOfferOrderId) throw new Conflict('has_pending_offer');
       if (isSanctioned(driverId, await activeSanctions(sql, now), now)) throw new Conflict('sanctioned');
       if (!await this.offer(order, driverId, await getConfig(sql), actor)) throw new Conflict('not_manual');
@@ -157,6 +158,24 @@ export class Dispatcher {
     this.closeOffer(driverId, orderId, reason);
     await recordRejection(this.d.sql, driverId, orderId, this.d.now());
     await this.maybeAutoSanction(driverId);
+  }
+
+  /** Alarma silenciosa: avisa ya, sin esperar turno, y después calla el teléfono si tenía una oferta sonando. */
+  async alert(driverId: string, agoSec: number): Promise<void> {
+    const { sql, fleet, hub } = this.d;
+    const a = await raiseAlert(sql, {
+      driverId, label: fleet.label(driverId), at: new Date(this.d.now().getTime() - agoSec * 1000), pos: fleet.get(driverId)?.lastFix?.pos ?? null,
+    });
+    fleet.setAlert(driverId, true);
+    hub.toDriver(driverId, { t: 'alert', active: true });
+    hub.toOperators({ t: 'alert', alert: a });
+    hub.pushMovil(driverId);
+    await this.serial(async () => {
+      const orderId = fleet.get(driverId)?.pendingOfferOrderId;
+      if (!orderId) return;
+      await this.transition(orderId, { type: 'reject', driverId, reason: 'timeout' }, SYSTEM);
+      this.closeOffer(driverId, orderId, 'timeout'); // sin recordRejection: no cuenta para sanción
+    });
   }
 
   async trip(driverId: string, orderId: string, step: 'start_route' | 'pickup' | 'finish'): Promise<void> {

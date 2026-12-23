@@ -4,6 +4,7 @@ import { MapWeb } from '../MapWeb';
 import { fareLabel, finalLabel, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
 import { Messages } from './Messages';
 import { Offer } from './Offer';
+import { SilentAlert } from './SilentAlert';
 import type { useDriver } from '../useDriver';
 
 type Driver = ReturnType<typeof useDriver>;
@@ -96,6 +97,7 @@ export function Home({ d }: { d: Driver }) {
       </Pressable>
       {showMessages && <Messages d={d} onBack={() => setShowMessages(false)} />}
       {s.offer && <Offer offer={s.offer} pending={s.pending} send={d.send} />}
+      <SilentAlert received={s.alert} onRaise={d.raiseAlert} />
     </View>
   );
 }

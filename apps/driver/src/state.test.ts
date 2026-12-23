@@ -69,6 +69,18 @@ describe('reduce', () => {
     expect(reduce({ ...INITIAL, free: true }, { t: 'me', label: 'A', trip: null, sanctionedUntil: null }).free).toBe(true);
   });
 
+  it('alarma: queda pendiente hasta que la central la confirma, también al reconectar', () => {
+    const s = reduce(INITIAL, { t: 'alert', at: 1000 });
+    expect(s).toMatchObject({ alertAt: 1000, alert: false, note: null });
+    expect(reduce(s, { t: 'alert', at: 2000 }).alertAt).toBe(1000); // apretar de nuevo no cambia la hora
+    expect(reduce(s, { t: 'conn', conn: 'online' }).alertAt).toBe(1000);
+    const ok = srv(s, { t: 'alert', active: true });
+    expect(ok).toMatchObject({ alertAt: null, alert: true, note: null });
+    expect(reduce(ok, { t: 'alert', at: 3000 })).toBe(ok);
+    expect(srv(ok, { t: 'alert', active: false }).alert).toBe(false);
+    expect(reduce(ok, { t: 'conn', conn: 'online' }).alert).toBe(false); // cerrada mientras no había conexión
+  });
+
   it('sanctioned null limpia la sanción', () => {
     const s = srv({ ...INITIAL, sanctionedUntil: 'T' }, { t: 'sanctioned', until: null });
     expect(s.sanctionedUntil).toBeNull();

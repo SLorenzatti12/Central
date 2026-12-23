@@ -10,12 +10,13 @@ export function matchesFilters(m: Movil, filters: Filter[]): boolean {
 }
 
 /** Por qué un móvil no puede recibir el pedido (el primer motivo), o null si es candidato. */
-export type Exclusion = 'busy' | 'disconnected' | 'no_signal' | 'offering' | 'sanctioned' | 'filters';
+export type Exclusion = 'busy' | 'disconnected' | 'no_signal' | 'offering' | 'sanctioned' | 'filters' | 'alert';
 
 export function exclusion(
   order: Order, m: Movil, sanctions: Sanction[], now: Date, cfg: DispatchConfig,
   opts: { ignoreSignal?: boolean } = {},
 ): Exclusion | null {
+  if (m.alert) return 'alert'; // una oferta haría sonar el teléfono
   if (m.state !== 'free') return 'busy';
   if (!m.connected) return 'disconnected';
   if (!opts.ignoreSignal && !hasSignal(m, now, cfg)) return 'no_signal';

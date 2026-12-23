@@ -86,3 +86,13 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .radio-list button[aria-pressed='true'] { background: var(--fondo); font-weight: 700; }
 .dest { font-size: 0.9em; }
 .order-form .fare strong { font-size: 1.2em; }
+
+/* alarma silenciosa del chofer: lo más visible de la pantalla, sin sonido */
+.alerts { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow-y: auto; }
+.alerts li { padding: 8px 16px 10px; background: var(--alerta); color: #fff; border-bottom: 2px solid #fff; }
+.alerts p { margin: 0 0 4px; }
+.alerts .alert-title { font-size: 1.4rem; font-weight: 800; }
+.alerts form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.alerts label { display: flex; flex: 1 1 260px; align-items: center; gap: 6px; }
+.alerts input { flex: 1; min-width: 0; padding: 4px 6px; border: 0; border-radius: 3px; font: inherit; }
+.alerts button { font-weight: 700; cursor: pointer; }

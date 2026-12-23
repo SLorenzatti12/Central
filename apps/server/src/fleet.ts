@@ -10,7 +10,7 @@ export class Fleet {
     const prev = this.moviles.get(driverId);
     const m: Movil = prev
       ? { ...prev, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, connected: true }
-      : { driverId, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, state: 'free', connected: true, lastFix: null, pendingOfferOrderId: null };
+      : { driverId, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, state: 'free', connected: true, lastFix: null, pendingOfferOrderId: null, alert: false };
     this.moviles.set(driverId, m); this.labels.set(driverId, label);
     return m;
   }
@@ -40,6 +40,7 @@ export class Fleet {
   }
 
   setPendingOffer(driverId: string, orderId: string | null): void { this.patch(driverId, { pendingOfferOrderId: orderId }); }
+  setAlert(driverId: string, alert: boolean): void { this.patch(driverId, { alert }); }
   list(): Movil[] { return [...this.moviles.values()]; }
   get(driverId: string): Movil | undefined { return this.moviles.get(driverId); }
   label(driverId: string): string { return this.labels.get(driverId) ?? driverId; }

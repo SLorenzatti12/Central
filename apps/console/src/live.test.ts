@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, EMPTY, type Live } from './live';
 
 const order = (id: string, status: string) => ({ id, status }) as never;
-const snap = (orders: unknown[]) => ({ t: 'snapshot', moviles: [], orders, queue: [], sanctions: [] }) as never;
+const snap = (orders: unknown[]) => ({ t: 'snapshot', moviles: [], orders, queue: [], sanctions: [], alerts: [] }) as never;
 
 describe('apply', () => {
   it('order repetido no duplica', () => {

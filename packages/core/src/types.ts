@@ -40,7 +40,13 @@ export const DEFAULT_CONFIG: DispatchConfig = {
 export interface Movil {
   driverId: string; vehicleId: string; driverAttrs: Filter[]; vehicleAttrs: Filter[];
   state: 'free' | 'busy'; connected: boolean; lastFix: { at: Date; pos: LatLon } | null;
-  pendingOfferOrderId: string | null;
+  pendingOfferOrderId: string | null; alert: boolean; // alert: alarma silenciosa abierta
+}
+
+/** Alarma silenciosa de un chofer. `label`, `ackedBy` y `closedBy` se copian al momento. */
+export interface Alert {
+  id: string; driverId: string; label: string; at: Date; pos: LatLon | null;
+  ackedAt: Date | null; ackedBy: string | null; closedAt: Date | null; closedBy: string | null; note: string | null;
 }
 
 export interface Sanction {

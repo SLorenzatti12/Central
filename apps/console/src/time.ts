@@ -10,3 +10,8 @@ export const money = (n: number | null) => (n == null ? '' : `$\u00a0${n.toLocal
 /** Hora si es de hoy; si no, "dd/mm hh:mm". */
 export const whenLabel = (iso: string, now: Date) =>
   new Date(iso).toDateString() === now.toDateString() ? hhmm(iso) : `${f(iso, { day: '2-digit', month: '2-digit' })} ${hhmm(iso)}`;
+/** "hace 5 s", "hace 3 min", "hace 2 h". */
+export const ago = (iso: string, now: Date) => {
+  const sec = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 1000));
+  return `hace ${sec < 60 ? `${sec} s` : sec < 3600 ? `${Math.floor(sec / 60)} min` : `${Math.floor(sec / 3600)} h`}`;
+};

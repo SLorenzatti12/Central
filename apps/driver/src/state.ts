@@ -13,6 +13,8 @@ export interface DriverState {
   pending: boolean; // esperando respuesta a un envío
   messages: MessageView[];
   sanctionedUntil: string | null;
+  alertAt: number | null; // alarma silenciosa apretada y todavía sin confirmar por la central (ms)
+  alert: boolean; // la central la recibió y sigue abierta
   label: string;
 }
 
@@ -24,11 +26,12 @@ export type Action =
   | { t: 'sent' }
   | { t: 'history'; messages: MessageView[] }
   | { t: 'clearNote' }
-  | { t: 'clearDone' };
+  | { t: 'clearDone' }
+  | { t: 'alert'; at: number };
 
 export const INITIAL: DriverState = {
   conn: 'connecting', free: false, offer: null, lastOffer: null, note: null,
-  trip: null, done: null, pending: false, messages: [], sanctionedUntil: null, label: '',
+  trip: null, done: null, pending: false, messages: [], sanctionedUntil: null, alertAt: null, alert: false, label: '',
 };
 
 const CLOSED_NOTE = {
@@ -63,6 +66,8 @@ function server(s: DriverState, m: ToDriver): DriverState {
       return s.messages.some((x) => x.id === m.msg.id) ? s : { ...s, messages: [...s.messages, m.msg].sort(byAt) };
     case 'sanctioned':
       return { ...s, sanctionedUntil: m.until };
+    case 'alert':
+      return { ...s, alert: m.active, alertAt: m.active ? null : s.alertAt };
   }
 }
 
@@ -74,7 +79,7 @@ export function reduce(s: DriverState, a: Action): DriverState {
       return { ...s, label: a.label, trip: a.trip, sanctionedUntil: a.sanctionedUntil, free: a.trip ? false : s.free, pending: false };
     case 'conn':
       // la respuesta pudo perderse con el socket; el server no reenvía offer_closed y reenvía la oferta vigente tras 'online'
-      return { ...s, conn: a.conn, pending: false, ...(a.conn === 'online' ? { offer: null } : {}) };
+      return { ...s, conn: a.conn, pending: false, ...(a.conn === 'online' ? { offer: null, alert: false } : {}) }; // si sigue abierta, el server la reenvía
     case 'free':
       return { ...s, free: a.free };
     case 'sent':
@@ -86,6 +91,8 @@ export function reduce(s: DriverState, a: Action): DriverState {
     }
     case 'clearNote':
       return { ...s, note: null };
+    case 'alert':
+      return s.alert || s.alertAt !== null ? s : { ...s, alertAt: a.at };
     case 'clearDone':
       return { ...s, done: null };
   }

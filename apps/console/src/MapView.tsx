@@ -1,7 +1,7 @@
 import type { LatLon } from '@central/core';
 import L from 'leaflet';
 import { Fragment, useEffect, useState } from 'react';
-import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { api } from './api';
 import type { Live } from './live';
 import { movilLook, movilShort, type MovilLook } from './movilStatus';
@@ -18,7 +18,13 @@ function Picker({ onPick }: { onPick: (p: LatLon) => void }) {
   return null;
 }
 
-export function MapView({ live, onPick, pick, dropoff }: { live: Live; onPick?: (p: LatLon) => void; pick?: LatLon | null; dropoff?: LatLon | null }) {
+function Focus({ to }: { to: LatLon }) {
+  const map = useMap();
+  useEffect(() => { map.setView(ll(to), 16); }, [map, to]);
+  return null;
+}
+
+export function MapView({ live, onPick, pick, dropoff, focus }: { live: Live; focus?: LatLon | null; onPick?: (p: LatLon) => void; pick?: LatLon | null; dropoff?: LatLon | null }) {
   const [zone, setZone] = useState<LatLon[]>([]);
   useEffect(() => {
     api<{ centralZone: LatLon[] }>('GET', '/central-zone').then((r) => setZone(r.centralZone), () => {});
@@ -36,8 +42,8 @@ export function MapView({ live, onPick, pick, dropoff }: { live: Live; onPick?: 
           <Fragment key={m.driverId}>
             <CircleMarker
               center={pos}
-              radius={9}
-              pathOptions={{ fillColor: FILL[look], fillOpacity: 1, color: sanctioned ? '#dc2626' : look === 'offline' ? '#9ca3af' : '#374151', weight: sanctioned ? 4 : 1 }}
+              radius={m.alert ? 16 : 9}
+              pathOptions={{ fillColor: m.alert ? '#dc2626' : FILL[look], fillOpacity: 1, color: sanctioned ? '#dc2626' : look === 'offline' ? '#9ca3af' : '#374151', weight: sanctioned ? 4 : 1 }}
             >
               <Tooltip permanent direction="bottom" offset={[0, 8]} className="movil-num">{movilShort(m.label)}</Tooltip>
             </CircleMarker>
@@ -56,6 +62,7 @@ export function MapView({ live, onPick, pick, dropoff }: { live: Live; onPick?: 
           </Fragment>
         );
       })}
+      {focus && <Focus to={focus} />}
       {onPick && <Picker onPick={onPick} />}
       {pick && <CircleMarker center={ll(pick)} radius={8} pathOptions={{ fillColor: '#dc2626', fillOpacity: 1, color: '#fff', weight: 2 }} />}
       {dropoff && <CircleMarker center={ll(dropoff)} radius={8} pathOptions={{ fillColor: '#111827', fillOpacity: 1, color: '#fff', weight: 2 }} />}

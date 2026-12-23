@@ -16,4 +16,10 @@ export async function loadSession(): Promise<Session | null> {
 }
 
 export const saveSession = (s: Session) => SecureStore.setItemAsync(KEY, JSON.stringify(s));
-export const clearSession = () => SecureStore.deleteItemAsync(KEY);
+export const clearSession = () => Promise.all([SecureStore.deleteItemAsync(KEY), saveAlertAt(null)]);
+
+// Alarma silenciosa sin confirmar: sobrevive a que cierren la app.
+const ALERT = 'central.alert';
+export const loadAlertAt = async (): Promise<number | null> => Number(await SecureStore.getItemAsync(ALERT)) || null;
+export const saveAlertAt = (at: number | null) =>
+  at === null ? SecureStore.deleteItemAsync(ALERT) : SecureStore.setItemAsync(ALERT, String(at));

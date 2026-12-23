@@ -90,6 +90,8 @@ const ERRORS: Record<string, string> = {
   not_found: 'No existe (puede que ya se haya resuelto)',
   not_pending: 'El pedido ya cambió de estado',
   movil_unavailable: 'El móvil ya no está libre',
+  already_acked: 'Ya la atendió otro operador',
+  alert_not_closable: 'La alerta ya estaba cerrada',
   outside_city: 'El punto está fuera de San Francisco',
 };
 export function errorText(e: unknown): string {
