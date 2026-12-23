@@ -66,6 +66,11 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Verificado 2026-12-23 sobre las cuatro juntas: core 72, driver 64, console 161, server 158 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador de 960 a 1920 px con servidor real.
 - No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa), ni la tira de radio con llamadas reales.
 
+## En curso — sólo local, sin subir
+- `SLorenzatti12/tickera`: el chofer ya no recibe un importe final nuestro.
+- `SLorenzatti12/formularios-admin` (sobre la anterior): Choferes, Autos, Lugares, Parámetros y Sanciones con la misma ficha; si no pueden cargar, avisan y reintentan solos.
+- Verificado 2026-12-23: core 72, driver 62, console 162, server 158 (1 salteado), simulator 11, typecheck OK; formularios en el navegador a 960, 1440 y 1920 px. No verificado: el cartel de la tickera en el iPhone.
+
 ## Decisiones vigentes
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
 - Importe: por ley, cada auto lleva una tickera con odómetro y **se cobra lo que ella marca** (usuario, 2026-12-23). El nuestro es un estimado, para contestar cuánto saldría un viaje.

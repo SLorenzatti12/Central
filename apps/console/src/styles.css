@@ -137,7 +137,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .pop button { padding: 7px 8px; border: 0; background: none; text-align: left; }
 .pop small { margin-left: 8px; color: var(--tenue); font-size: 13px; }
 .pop button:hover, .pop button:focus-visible { background: rgb(36 49 58 / 0.1); }
-.meter { display: flex; align-items: center; gap: 14px; grid-column: 1 / -1; min-height: 56px; margin: 2px -12px 0; padding: 7px 8px 7px 16px; border-radius: 0 0 16px 16px; background: var(--asfalto); color: #cdd6db; }
+.meter { flex: none; display: flex; align-items: center; gap: 14px; grid-column: 1 / -1; min-height: 56px; margin: 2px -12px 0; padding: 7px 8px 7px 16px; border-radius: 0 0 16px 16px; background: var(--asfalto); color: #cdd6db; }
 .meter-read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; flex: 1; min-width: 0; }
 .fare { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .fare strong { color: #f0b840; font: 700 30px/1.1 'Barlow Semi Condensed', sans-serif; font-variant-numeric: tabular-nums; }
@@ -208,28 +208,40 @@ table.orders tr.detail td { padding: 8px 12px; background: var(--campo); white-s
 .messages input { flex: 1; }
 .messages select { max-width: 32%; }
 
-/* sanciones y administración */
-.page { display: flex; flex-direction: column; gap: 12px; height: 100%; max-width: 980px; padding: 14px 16px; }
-.page h2 { font-size: 20px; }
-.lead { margin-top: -8px; color: var(--tenue); }
-.sanction-form { display: grid; grid-template-columns: minmax(150px, 1.2fr) 90px minmax(150px, 2fr) auto; gap: 8px; }
-.rows { margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 8px 0; border-top: 1px solid var(--linea); }
-.rows .why { flex: 1 1 140px; color: var(--tenue); }
-.admin section { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); gap: 16px; flex: 1; min-height: 0; }
-.admin section:has(> .params), .admin section:has(> p) { grid-template-columns: 1fr; }
-.admin .picks { min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.admin .picks button { width: 100%; border-color: transparent; background: none; text-align: left; }
-.admin .picks button:hover { background: rgb(36 49 58 / 0.07); }
-.admin .picks button[aria-pressed='true'] { background: var(--asfalto); color: #f2f4f5; }
-.admin .find { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.admin form { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 10px; min-height: 0; padding: 2px; overflow-y: auto; }
-.admin form > .field, .admin form > fieldset, .admin form > p { flex: 1 1 100%; }
-.admin form > .chip { margin-right: auto; }
-.admin fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
-.admin legend { margin-bottom: 4px; padding: 0; color: var(--tenue); font-size: 14px; }
-.admin .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.admin .params > p { grid-column: auto; }
+/* sanciones y administración: lista a la izquierda, ficha a la derecha, siempre igual */
+.page { container: page / inline-size; display: flex; flex-direction: column; gap: 10px; height: 100%; max-width: 1180px; padding: var(--aire) 10px; }
+.page section { display: grid; grid-template-columns: minmax(130px, 2fr) minmax(0, 5fr); align-items: start; gap: 14px; flex: 1; min-height: 0; }
+.page section.solo { grid-template-columns: minmax(0, 1fr); }
+.picks { display: flex; flex-direction: column; gap: 6px; min-height: 0; max-height: 100%; }
+.picks ul { min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.picks h3 { padding: 6px 10px; }
+.picks .empty { padding-left: 10px; }
+.picks button { width: 100%; border-color: transparent; background: none; text-align: left; }
+.picks button:hover:not(:disabled) { background: rgb(36 49 58 / 0.07); }
+.picks button[aria-pressed='true'] { background: rgb(36 49 58 / 0.14); font-weight: 600; }
+.picks .new { flex: none; border-color: var(--linea); background: var(--campo); font-weight: 600; }
+.picks .new[aria-pressed='true'] { border-color: var(--tenue); }
+.rows li { display: grid; gap: 2px; padding: 8px 10px; border-top: 1px solid var(--linea); }
+.rows .why { color: var(--tenue); }
+.picks .rows button { justify-self: start; width: auto; margin-top: 4px; border-color: var(--linea); background: var(--campo); }
+.card { display: flex; flex-direction: column; gap: 10px; max-height: 100%; min-height: 0; padding: 12px 12px 0; overflow: hidden; border-radius: 16px; background: var(--papel); box-shadow: 0 1px 2px rgb(36 49 58 / 0.18); }
+.card h3 { padding: 0 2px; font-size: 17px; }
+.card-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-height: 0; padding: 3px; overflow-y: auto; }
+.card-body fieldset, .card-body .line, .card-body .wide { grid-column: 1 / -1; }
+.card-body fieldset { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.card-body fieldset.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.card-body legend { margin-bottom: 4px; padding: 0 2px; font-size: 14px; font-weight: 600; }
+.card-body legend small { margin-left: 8px; color: var(--tenue); font-size: 13.5px; font-weight: 500; }
+.card .line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.card .tool { padding: 7px 12px; }
+.card .ok { color: var(--verde); font-weight: 600; }
+.meter [role='alert'] { color: #f3b9b5; font-weight: 600; }
+.meter button.quiet { padding: 0 14px; background: none; color: #dfe5e8; font-size: 15px; font-weight: 600; }
+.meter button.quiet:hover { background: var(--asfalto-2); }
+@container page (max-width: 640px) {
+  .card-body, .card-body fieldset.trio { grid-template-columns: minmax(0, 1fr); }
+  .card .meter button { padding: 0 14px; }
+}
 
 /* ventanas de aviso */
 .modal { position: fixed; z-index: 2000; top: 50%; left: 50%; display: grid; gap: 6px; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px 22px; overflow-y: auto; border-radius: 16px; background: var(--papel); color: var(--tinta); box-shadow: 0 0 0 100vmax rgb(30 40 48 / 0.45), 0 12px 32px rgb(20 28 34 / 0.35); transform: translate(-50%, -50%); }
