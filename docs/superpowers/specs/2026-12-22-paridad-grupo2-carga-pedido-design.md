@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-22.
 
-**Estado:** lo diseñé y ejecuté de forma autónoma, mientras el usuario no estaba ("Lo que desees y puedas hacerlo sin mi ayuda hazlo. Documenta todo"). Las decisiones marcadas **[a confirmar]** las tomé yo. Si alguna no coincide con cómo trabajan las operadoras, se cambia.
+**Estado:** lo diseñé y ejecuté de forma autónoma, mientras el usuario no estaba ("Lo que desees y puedas hacerlo sin mi ayuda hazlo. Documenta todo"). Las decisiones marcadas **[confirmado]** las tomé yo y el usuario las confirmó el 2026-12-23.
 
 ## Objetivo
 
@@ -19,14 +19,14 @@ Que el formulario "Cargar pedido" tenga lo que las operadoras usan hoy en AirTra
    - Si se elige un resultado del buscador, la etiqueta completa queda en Calle y Número queda vacío.
 2. **Nota fija del cliente.** Al salir del campo Teléfono, si ese número tiene una nota guardada, aparece en el campo "Nota fija del cliente", que es editable.
    - Al cargar el pedido, si la nota cambió, se guarda para ese teléfono. Si se borra, se elimina.
-   - La nota se suma al principio de la observación del pedido: `"<nota> · <observación>"`. Así se ve en la tabla (Obs.) y en la oferta de la app del chofer, sin tocar la app. **[a confirmar]**
-   - Sin conexión, el cambio de la nota no se guarda (sí va en la observación del pedido). **[a confirmar]**
+   - La nota se suma al principio de la observación del pedido: `"<nota> · <observación>"`. Así se ve en la tabla (Obs.) y en la oferta de la app del chofer, sin tocar la app. **[confirmado]**
+   - Sin conexión, el cambio de la nota no se guarda (sí va en la observación del pedido). **[confirmado]**
 3. **Prioridad.** Es una casilla "Prioridad" en el formulario.
    - El pedido con prioridad aparece primero en su tabla y lleva una marca visible "PRIORIDAD".
    - El tick procesa primero los pendientes prioritarios.
      - *Nota de implementación:* hoy el tick no reintenta los pendientes viejos, los pasa a manual. Por eso este orden casi no se nota.
      - El efecto real de la prioridad es el orden en las tablas y la marca.
-   - No cambia a quién se le ofrece: sigue siendo el móvil con menor ETA. **[a confirmar]** Si la prioridad tiene que ganar móviles antes que otros pedidos, es un cambio aparte en el despacho.
+   - No cambia a quién se le ofrece: sigue siendo el móvil con menor ETA. **[confirmado]** Si la prioridad tiene que ganar móviles antes que otros pedidos, es un cambio aparte en el despacho.
 4. **Cantidad de móviles.** Es un número del 1 al 5, con 1 como valor por defecto.
    - Con N > 1 se crean N pedidos iguales, cada uno con su propio id, y a cada observación se le agrega "(móvil k de N)".
    - Cada pedido se despacha por separado, como cualquier otro.

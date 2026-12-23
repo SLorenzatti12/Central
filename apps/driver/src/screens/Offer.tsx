@@ -2,6 +2,7 @@ import { useAudioPlayer } from 'expo-audio';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import { paymentLabel, secondsLeft } from '../rules';
+import { ALARM } from './SilentAlert';
 import type { Offer as OfferMsg } from '../state';
 import type { useDriver } from '../useDriver';
 
@@ -58,7 +59,7 @@ export function Offer({ offer, pending, send }: { offer: OfferMsg; pending: bool
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#fff', padding: 24, paddingTop: 72, justifyContent: 'center' },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#fff', padding: 24, paddingTop: 72, paddingBottom: ALARM.top, justifyContent: 'center' },
   address: { fontSize: 32, fontWeight: '800', marginBottom: 16 },
   line: { fontSize: 20, marginBottom: 8 },
   count: { fontSize: 48, fontWeight: '800', textAlign: 'center', marginVertical: 24 },

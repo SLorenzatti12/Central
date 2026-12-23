@@ -3,6 +3,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ALARM } from './SilentAlert';
 import type { useDriver } from '../useDriver';
 
 type Driver = ReturnType<typeof useDriver>;
@@ -124,7 +125,7 @@ const styles = StyleSheet.create({
   play: { alignSelf: 'flex-start', backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 18 },
   playText: { color: '#fff', fontSize: 18, fontWeight: '700' },
   error: { color: '#c62828', fontWeight: '600', textAlign: 'center', padding: 8 },
-  talk: { margin: 16, marginBottom: 32, backgroundColor: '#2563eb', borderRadius: 16, paddingVertical: 28, alignItems: 'center' },
+  talk: { margin: 16, marginRight: ALARM.right, marginBottom: ALARM.bottom, backgroundColor: '#2563eb', borderRadius: 16, paddingVertical: 28, alignItems: 'center' },
   talking: { backgroundColor: '#c62828' },
-  talkText: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  talkText: { textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '800' },
 });
