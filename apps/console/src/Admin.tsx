@@ -14,6 +14,7 @@ const PARAMS = [
   ['offerTimeoutSec', 'Segundos de oferta'], ['scheduledLeadMin', 'Minutos de anticipación de programados'],
   ['signalLostAfterSec', 'Segundos hasta sin señal'], ['autoSanctionThreshold', 'Umbral de sanción automática'],
   ['autoSanctionWindowMin', 'Ventana de sanción automática (min)'], ['autoSanctionDurationMin', 'Duración de sanción automática (min)'],
+  ['fareBase', 'Bajada de bandera ($)'], ['fareBlock', 'Precio por cuadra ($)'], ['farePartialPct', 'Cuadra empezada (% de una cuadra)'],
 ] as const;
 
 export type PickRequest = (handler: (p: LatLon) => boolean) => void; // el handler devuelve true para seguir marcando

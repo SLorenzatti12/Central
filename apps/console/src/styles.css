@@ -84,3 +84,5 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .panels ul.radio-list { max-height: 5.5rem; overflow-y: auto; margin: 0; font-variant-numeric: tabular-nums; }
 .radio-list button { display: flex; gap: 10px; width: 100%; border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; text-align: left; }
 .radio-list button[aria-pressed='true'] { background: var(--fondo); font-weight: 700; }
+.dest { font-size: 0.9em; }
+.order-form .fare strong { font-size: 1.2em; }

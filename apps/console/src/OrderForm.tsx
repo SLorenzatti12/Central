@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LatLon } from '@central/core';
 import { ApiError, Offline, api, errorText } from './api';
+import { km, money } from './time';
+import type { PickRequest } from './Admin';
 
 export const FILTERS = [
   ['transfer', 'Transferencia'], ['trunk', 'Baúl'], ['vip', 'VIP'], ['female_driver', 'Chofer mujer'], ['ac', 'Aire acondicionado'],
@@ -11,7 +13,8 @@ const CHANNELS = [['in_person', 'Presencial'], ['whatsapp', 'WhatsApp'], ['phone
 const OUTBOX = 'central.outbox';
 
 type Geo = { label: string; pickup: LatLon };
-type Body = { id: string; address: string; pickup: LatLon; observation?: string; filters: string[]; payment: string; prepaid: boolean; channel: string; phone?: string; scheduledAt?: string; priority?: boolean };
+type Body = { id: string; address: string; pickup: LatLon; observation?: string; filters: string[]; payment: string; prepaid: boolean; channel: string; phone?: string; scheduledAt?: string; priority?: boolean; destination?: string; dropoff?: LatLon };
+type Quote = { fare: number | null; distanceM: number | null };
 
 const readOutbox = (): Body[] => JSON.parse(localStorage.getItem(OUTBOX) ?? '[]');
 const writeOutbox = (b: Body[]) => localStorage.setItem(OUTBOX, JSON.stringify(b));
@@ -19,9 +22,9 @@ const errText = errorText;
 
 const MAX_QTY = 5;
 // un id por posible móvil: reintentar tras un fallo parcial no duplica pedidos
-const empty = () => ({ ids: Array.from({ length: MAX_QTY }, () => crypto.randomUUID()), phone: '', street: '', number: '', note: '', noteRead: '', noteFor: '', priority: false, qty: '1', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '' });
+const empty = () => ({ ids: Array.from({ length: MAX_QTY }, () => crypto.randomUUID()), phone: '', street: '', number: '', note: '', noteRead: '', noteFor: '', priority: false, qty: '1', chosen: null as LatLon | null, observation: '', filters: [] as string[], payment: 'cash', prepaid: false, channel: 'phone', scheduledAt: '', dest: '', destChosen: null as LatLon | null, destMarked: null as LatLon | null });
 
-export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }: { pick: LatLon | null; onPickRequest: () => void; onPickClear: () => void; online: boolean; onPoint?: (p: LatLon | null) => void }) {
+export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint, onPickDropoff, onDropoff }: { pick: LatLon | null; onPickRequest: () => void; onPickClear: () => void; online: boolean; onPoint?: (p: LatLon | null) => void; onPickDropoff?: PickRequest; onDropoff?: (p: LatLon | null) => void }) {
   const [d, setD] = useState(empty);
   const [results, setResults] = useState<Geo[]>([]);
   const [previous, setPrevious] = useState<{ address: string; pickup: LatLon }[]>([]);
@@ -32,6 +35,17 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
   const point = pick ?? d.chosen;
   const address = `${d.street.trim()} ${d.number.trim()}`.trim();
   const [sending, setSending] = useState(false);
+  const [destResults, setDestResults] = useState<Geo[]>([]);
+  const dropoff = d.destMarked ?? d.destChosen;
+  const [quote, setQuote] = useState<Quote | null>(null); // null = calculando
+  useEffect(() => onDropoff?.(dropoff), [dropoff, onDropoff]);
+  useEffect(() => {
+    if (!point || !dropoff) return;
+    let stale = false;
+    setQuote(null);
+    api<Quote>('POST', '/fare', { pickup: point, dropoff }).catch(() => ({ fare: null, distanceM: null })).then((q) => { if (!stale) setQuote(q); });
+    return () => { stale = true; };
+  }, [point, dropoff, online]);
   useEffect(() => onPoint?.(point), [point, onPoint]);
 
   useEffect(() => {
@@ -65,6 +79,10 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
     setResults(await api<Geo[]>('GET', `/geocode?q=${encodeURIComponent(address)}`).catch(() => []));
   }
 
+  async function searchDest() {
+    setDestResults(await api<Geo[]>('GET', `/geocode?q=${encodeURIComponent(d.dest.trim())}`).catch(() => []));
+  }
+
   async function suggest() {
     const digits = d.phone.replace(/\D/g, '');
     if (digits.length < 6) return;
@@ -95,6 +113,8 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
       const observation = [note, d.observation, qty > 1 ? `(móvil ${i + 1} de ${qty})` : ''].filter(Boolean).join(' · ');
       return {
         id: d.ids[i]!, address, pickup: point, filters: d.filters, payment: d.payment, prepaid: d.prepaid, channel: d.channel,
+        ...(d.dest.trim() && { destination: d.dest.trim() }),
+        ...(dropoff && { dropoff }),
         ...(d.priority && { priority: true }),
         ...(observation && { observation }),
         ...(d.phone && { phone: d.phone }),
@@ -125,6 +145,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
     noteGen.current++;
     setD(empty());
     setResults([]);
+    setDestResults([]);
     setPrevious([]);
     onPickClear();
   }
@@ -156,6 +177,17 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint }:
         <button type="button" key={i} onClick={() => { set({ street: r.label, number: '', chosen: r.pickup }); onPickClear(); setResults([]); }}>{r.label}</button>
       ))}
       {point && <p>Punto marcado</p>}
+      <div className="row">
+        <label>Destino <input value={d.dest} maxLength={300} onChange={(e) => set({ dest: e.target.value, destChosen: null })} /></label>
+        <button type="button" onClick={searchDest} disabled={!d.dest.trim()}>Buscar destino</button>
+        <button type="button" onClick={() => onPickDropoff?.((p) => { set({ destMarked: p }); return false; })}>Marcar destino en el mapa</button>
+        {(d.dest || dropoff) && <button type="button" onClick={() => { set({ dest: '', destChosen: null, destMarked: null }); setDestResults([]); }}>Quitar destino</button>}
+      </div>
+      {destResults.map((r, i) => (
+        <button type="button" key={i} onClick={() => { set({ dest: r.label.slice(0, 300), destChosen: r.pickup, destMarked: null }); setDestResults([]); }}>{r.label}</button>
+      ))}
+      {d.dest.trim() && !dropoff && <p>Buscá o marcá el destino para calcular el importe</p>}
+      {point && dropoff && <p className="fare" aria-live="polite">{!quote ? 'Calculando importe…' : quote.fare === null ? 'Importe sin calcular' : <>Importe estimado: <strong>{money(quote.fare)}</strong> · {km(quote.distanceM)}</>}</p>}
       <label>Nota fija del cliente <input value={d.note} maxLength={500} onChange={(e) => set({ note: e.target.value })} /></label>
       <label>Observación <input value={d.observation} onChange={(e) => set({ observation: e.target.value })} /></label>
       <fieldset>

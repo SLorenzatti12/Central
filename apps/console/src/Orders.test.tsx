@@ -57,6 +57,15 @@ describe('Orders', () => {
     expect(screen.getByRole('heading', { name: 'Despacho manual' })).not.toHaveClass('alarma');
   });
 
+  it('muestra importe y destino; sin ninguno no agrega la línea', () => {
+    render(<Orders live={liveOf([
+      order('a', 'en_route', '2026-12-21T11:00:00.000Z', { fare: 6270, destination: 'Terminal' }),
+      order('b', 'manual', '2026-12-21T11:00:00.000Z', { fare: 2200 }),
+      order('c', 'manual', '2026-12-21T11:00:00.000Z'),
+    ])} now={NOW} />);
+    expect(screen.getAllByText(/→/).map((e) => e.textContent)).toEqual(['→ $\u00a02.200', '→ Terminal · $\u00a06.270']);
+  });
+
   it('un pedido con prioridad va primero en su tabla y muestra PRIORIDAD', () => {
     render(<Orders live={liveOf([
       order('viejo', 'manual', '2026-12-21T11:50:00.000Z'),

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError, Offline } from './api';
 import { OrderForm } from './OrderForm';
@@ -407,6 +407,68 @@ describe('OrderForm', () => {
       await userEvent.type(q, '9');
       await userEvent.tab();
       expect(q).toHaveValue(5);
+    });
+  });
+
+  describe('destino e importe', () => {
+    const D = { lat: -31.44, lon: -62.09 };
+    const fares = () => apiMock.mock.calls.filter((c) => c[1] === '/fare');
+    const orders = () => apiMock.mock.calls.filter((c) => c[1] === '/orders');
+    const server = (quote: unknown) => apiMock.mockImplementation(async (_m: string, path: string) => (path === '/fare' ? quote : path.startsWith('/geocode') ? [{ label: 'Terminal', pickup: D }] : {}));
+
+    it('buscar destino muestra el importe y lo manda en el pedido', async () => {
+      server({ fare: 6270, distanceM: 350 });
+      render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre 100');
+      await userEvent.type(screen.getByLabelText('Destino'), 'termi');
+      expect(fares()).toHaveLength(0);
+      await userEvent.click(screen.getByRole('button', { name: 'Buscar destino' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Terminal' }));
+      expect(await screen.findByText('$ 6.270')).toBeInTheDocument();
+      expect(fares()[0]).toEqual(['POST', '/fare', { pickup: P, dropoff: D }]);
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(orders()).toHaveLength(1));
+      expect(orders()[0]![2]).toMatchObject({ destination: 'Terminal', dropoff: D });
+      expect(screen.getByLabelText('Destino')).toHaveValue('');
+      expect(screen.queryByText(/Importe/)).toBeNull();
+    });
+
+    it('marcar en el mapa sirve sin texto y no se pierde al escribir el nombre', async () => {
+      server({ fare: 2200, distanceM: 0 });
+      let mark: ((p: typeof D) => boolean) | undefined;
+      render(<OrderForm {...props} pick={P} onPickDropoff={(h) => { mark = h; }} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar destino en el mapa' }));
+      act(() => { expect(mark!(D)).toBe(false); });
+      await userEvent.type(screen.getByLabelText('Destino'), 'Casa');
+      expect(await screen.findByText('$ 2.200')).toBeInTheDocument();
+      expect(fares()).toHaveLength(1);
+      await userEvent.click(screen.getByRole('button', { name: 'Quitar destino' }));
+      expect(screen.queryByText(/Importe/)).toBeNull();
+    });
+
+    it('una respuesta vieja no pisa a la del destino nuevo', async () => {
+      const resolvers: ((q: unknown) => void)[] = [];
+      apiMock.mockImplementation((_m: string, path: string) => (path === '/fare' ? new Promise((r) => resolvers.push(r)) : Promise.resolve([])));
+      let mark: ((p: typeof D) => boolean) | undefined;
+      render(<OrderForm {...props} pick={P} onPickDropoff={(h) => { mark = h; }} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar destino en el mapa' }));
+      act(() => { mark!(D); });
+      act(() => { mark!({ ...D, lat: -31.45 }); });
+      expect(screen.getByText('Calculando importe…')).toBeInTheDocument();
+      await act(async () => { resolvers[1]!({ fare: 9000, distanceM: 600 }); resolvers[0]!({ fare: 1, distanceM: 1 }); });
+      expect(screen.getByText('$ 9.000')).toBeInTheDocument();
+    });
+
+    it('si no se puede calcular avisa y el pedido se carga igual', async () => {
+      apiMock.mockImplementation(async (_m: string, path: string) => { if (path === '/fare') throw new ApiError(500, 'x'); return {}; });
+      let mark: ((p: typeof D) => boolean) | undefined;
+      render(<OrderForm {...props} pick={P} onPickDropoff={(h) => { mark = h; }} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre 100');
+      await userEvent.click(screen.getByRole('button', { name: 'Marcar destino en el mapa' }));
+      act(() => { mark!(D); });
+      expect(await screen.findByText('Importe sin calcular')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await waitFor(() => expect(orders()).toHaveLength(1));
     });
   });
 });

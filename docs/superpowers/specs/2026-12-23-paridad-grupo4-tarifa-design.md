@@ -22,7 +22,7 @@ Los tres valores ($2200, $1100, 70%) se editan en Administración → Parámetro
 
 1. **Formulario.** Campo "Destino", opcional, con "Buscar destino" y "Marcar destino en el mapa". El destino se ve en el mapa como un punto negro (el origen es rojo).
 2. **Importe estimado.** Con origen y destino marcados: "Importe estimado: $6.270 · 0,4 km". Mientras se calcula: "Calculando importe…". Si no se puede: "Importe sin calcular".
-3. **Tablas.** Columna "Importe", y el destino debajo de la dirección ("→ Terminal").
+3. **Tablas.** Destino e importe van en una segunda línea, debajo de la dirección ("→ Terminal · $ 6.270"). Probé una columna aparte, pero dejaba "Cancelar" fuera de la vista.
 
 ## Reglas
 

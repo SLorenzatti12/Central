@@ -18,7 +18,7 @@ function Picker({ onPick }: { onPick: (p: LatLon) => void }) {
   return null;
 }
 
-export function MapView({ live, onPick, pick }: { live: Live; onPick?: (p: LatLon) => void; pick?: LatLon | null }) {
+export function MapView({ live, onPick, pick, dropoff }: { live: Live; onPick?: (p: LatLon) => void; pick?: LatLon | null; dropoff?: LatLon | null }) {
   const [zone, setZone] = useState<LatLon[]>([]);
   useEffect(() => {
     api<{ centralZone: LatLon[] }>('GET', '/central-zone').then((r) => setZone(r.centralZone), () => {});
@@ -58,6 +58,7 @@ export function MapView({ live, onPick, pick }: { live: Live; onPick?: (p: LatLo
       })}
       {onPick && <Picker onPick={onPick} />}
       {pick && <CircleMarker center={ll(pick)} radius={8} pathOptions={{ fillColor: '#dc2626', fillOpacity: 1, color: '#fff', weight: 2 }} />}
+      {dropoff && <CircleMarker center={ll(dropoff)} radius={8} pathOptions={{ fillColor: '#111827', fillOpacity: 1, color: '#fff', weight: 2 }} />}
     </MapContainer>
   );
 }
