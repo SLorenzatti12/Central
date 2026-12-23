@@ -68,6 +68,14 @@ export async function api<T>(
   return data as T;
 }
 
+// <audio src> no manda el bearer: se baja con fetch y se reproduce desde un blob.
+export async function audioBlobUrl(url: string): Promise<string> {
+  const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${session()?.token}` } });
+  if (res.status === 401) logout();
+  if (!res.ok) throw new ApiError(res.status, 'audio');
+  return URL.createObjectURL(await res.blob());
+}
+
 export async function login(username: string, password: string): Promise<{ role: 'operator' | 'admin' }> {
   const r = await api<{ token: string; role: 'operator' | 'admin' }>('POST', '/auth/operator/login', { username, password });
   sessionStorage.setItem(TOKEN, r.token);

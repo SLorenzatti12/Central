@@ -8,6 +8,7 @@ import { OrderForm } from './OrderForm';
 import { Messages } from './Messages';
 import { Orders } from './Orders';
 import { QueueConfirm } from './QueueConfirm';
+import { Radio } from './Radio';
 import { Sanctions } from './Sanctions';
 import { Shift } from './Shift';
 import { StatusBar } from './StatusBar';
@@ -77,6 +78,7 @@ function Console() {
           {tab === 'admin' && <Admin onPickRequest={requestAdminPick} />}
           {/* siempre montado: la alarma, el outbox y los mensajes siguen mientras se administra */}
           <div hidden={tab !== 'ops'}>
+            <Radio live={live} now={now} online={status === 'online'} />
             <OrderForm pick={pick} onPickRequest={() => setPicking(true)} onPickClear={() => { setPick(null); setPicking(false); }} online={status === 'online'} onPoint={setPoint} />
             <Orders live={live} now={now} />
             <Messages live={live} online={status === 'online'} />

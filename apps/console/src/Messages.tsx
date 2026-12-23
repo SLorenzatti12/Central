@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MessageView } from '@central/core';
-import { api, logout, session } from './api';
+import { api, audioBlobUrl } from './api';
 import type { Live } from './live';
+import { canRecord, startRecording } from './record';
 import { hhmm } from './time';
 
 
@@ -12,11 +13,7 @@ function Audio({ url }: { url: string }) {
   async function load() {
     setFailed(false);
     try {
-      // <audio src> no manda el bearer: se baja con fetch y se reproduce desde un blob.
-      const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${session()?.token}` } });
-      if (res.status === 401) logout();
-      if (!res.ok) throw new Error(String(res.status));
-      setSrc(URL.createObjectURL(await res.blob()));
+      setSrc(await audioBlobUrl(url));
     } catch {
       setFailed(true);
     }
@@ -32,8 +29,8 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [micOff, setMicOff] = useState(typeof MediaRecorder === 'undefined');
-  const rec = useRef<MediaRecorder | null>(null);
+  const [micOff, setMicOff] = useState(!canRecord());
+  const rec = useRef<{ recording: Awaited<ReturnType<typeof startRecording>>; to: string } | null>(null);
 
   useEffect(() => {
     if (!online) return;
@@ -61,27 +58,18 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
   }
 
   async function toggleRec() {
-    if (rec.current) return rec.current.stop();
-    let stream: MediaStream | undefined;
+    const current = rec.current;
+    if (current) {
+      rec.current = null;
+      const { blob, type } = await current.recording.stop();
+      setRecording(false);
+      api('POST', `/messages/audio?to=${encodeURIComponent(current.to)}`, undefined, { rawBody: blob, contentType: type }).then(() => setError(''), () => setError('No se pudo enviar el audio'));
+      return;
+    }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // AAC/mp4 when the browser can record it: iPhones can't play webm/opus.
-      const type = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) ?? 'audio/webm';
-      const r = new MediaRecorder(stream, { mimeType: type });
-      const chunks: Blob[] = [];
-      r.ondataavailable = (ev) => chunks.push(ev.data);
-      r.onstop = () => {
-        stream?.getTracks().forEach((t) => t.stop());
-        rec.current = null;
-        setRecording(false);
-        const blob = new Blob(chunks, { type });
-        api('POST', `/messages/audio?to=${encodeURIComponent(to)}`, undefined, { rawBody: blob, contentType: type }).then(() => setError(''), () => setError('No se pudo enviar el audio'));
-      };
-      rec.current = r;
-      r.start();
+      rec.current = { recording: await startRecording(), to }; // el destinatario es el elegido al empezar a grabar
       setRecording(true);
     } catch {
-      stream?.getTracks().forEach((t) => t.stop());
       setMicOff(true);
     }
   }
