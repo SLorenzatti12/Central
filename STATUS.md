@@ -36,11 +36,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 ## Hecho — Grupo 3: panel de radio
 - Diseño aprobado: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Plan: `docs/superpowers/plans/2026-12-22-paridad-grupo3-radio.md`.
 - Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
-- Hecho, sólo en la consola:
-  - panel "Radio" arriba del formulario, con el último móvil en grande y las últimas 10 llamadas;
-  - el audio entrante suena solo y en cola, y no suena mientras la operadora graba;
-  - aviso "Activar sonido" si el navegador lo bloquea;
-  - botón "Hablar a Móvil N", de mantener apretado.
+- Hecho, sólo en la consola: último móvil en grande y las últimas 10 llamadas; el audio entrante suena solo y en cola, salvo mientras la operadora graba; botón "Hablar" de mantener apretado.
 - Verificado 2026-12-22:
   - console 134 tests, typecheck OK; revisiones por tarea y revisión final con un arreglo, todo aprobado;
   - en el navegador con el simulador: la llamada aparece y suena, y "Hablar" le llega al móvil; la ventana chica (1024 px) se ve bien.
@@ -65,6 +61,11 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - Las direcciones buscadas quedan en calle y altura ("Belgrano" / "1500"). Se sacó el pitido de despacho manual.
 - Verificado 2026-12-23 sobre las cuatro juntas: core 72, driver 64, console 161, server 158 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador de 960 a 1920 px con servidor real.
 - No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa), ni la tira de radio con llamadas reales.
+
+## En curso — sólo local, sin subir
+- `SLorenzatti12/tickera`: el chofer ya no recibe un importe final nuestro.
+- `SLorenzatti12/formularios-admin` (sobre la anterior): Choferes, Autos, Lugares, Parámetros y Sanciones con la misma ficha; si no pueden cargar, avisan y reintentan solos.
+- Verificado 2026-12-23: core 72, driver 62, console 162, server 158 (1 salteado), simulator 11, typecheck OK; formularios en el navegador a 960, 1440 y 1920 px. No verificado: el cartel de la tickera en el iPhone.
 
 ## Decisiones vigentes
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.

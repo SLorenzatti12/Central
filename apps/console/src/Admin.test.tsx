@@ -36,6 +36,22 @@ describe('Admin', () => {
     expect(screen.getByLabelText('Usuario')).toHaveValue('juan');
   });
 
+  it('si no puede cargar lo avisa y reintenta solo', async () => {
+    let down = true;
+    const ok = mock.getMockImplementation()!;
+    mock.mockImplementation((m, path) => (down ? Promise.reject(new ApiError(500, 'x')) : ok(m, path)));
+    vi.useFakeTimers();
+    try {
+      render(<Admin onPickRequest={() => {}} />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getAllByText('No se pudo cargar. Reintentando…').length).toBeGreaterThan(0);
+      down = false;
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(screen.queryByText('No se pudo cargar. Reintentando…')).toBeNull();
+      expect(screen.getByLabelText('Auto 1 (AA1)')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('409 muestra Ya existe', async () => {
     mock.mockImplementation((m: string, path: string) =>
       m === 'POST' ? Promise.reject(new ApiError(409, 'duplicate')) : Promise.resolve((path === '/admin/config' ? cfg : []) as never));
