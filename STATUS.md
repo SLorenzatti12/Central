@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (importe opcional de la tickera)
+Actualizado: 2026-12-23 (prueba en el iPhone OK; botón de alarma y modo oscuro)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -60,13 +60,17 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - Todo en una pantalla, Sanciones en su pestaña, mapa aparte a todo el ancho, y número o patente en el mapa.
   - Las direcciones buscadas quedan en calle y altura ("Belgrano" / "1500"). Se sacó el pitido de despacho manual.
 - Verificado 2026-12-23 sobre las cuatro juntas: core 72, driver 64, console 161, server 158 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador de 960 a 1920 px con servidor real.
-- No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa), ni la tira de radio con llamadas reales.
 
 ## Hecho — Tickera y formularios (PR #15 a #17, mergeados a `main` el 2026-12-23)
 - **Tickera** (#15): el chofer ya no recibe un importe final nuestro. **Importe opcional** (#17, migración 009): al finalizar puede cargar lo que marcó; se ve en Finalizados, columna "Tickera".
 - **Formularios** (#16): Choferes, Autos, Lugares, Parámetros y Sanciones con la misma ficha; si no pueden cargar, avisan y reintentan solos.
 - Verificado 2026-12-23: core 72, driver 63, console 162, server 161 (1 salteado), simulator 11, typecheck OK; consola en el navegador de 960 a 1920 px; la app empaqueta para iOS.
-- No verificado: el cartel y el campo de la tickera en el iPhone.
+- Probado por el usuario en el iPhone el 2026-12-23: oferta de 15 s, tickera, alarma y radio con micrófono. Todo OK.
+
+## En curso — sólo local, sin subir
+- `SLorenzatti12/boton-alarma`: el punto de alarma pasa a ser un botón grande con ⚠️, al lado de LIBRE y en el mismo lugar en todas las pantallas (pedido del usuario tras la prueba). Falta verlo en el iPhone.
+- `SLorenzatti12/modo-oscuro` (sobre la anterior): botón en la barra de la consola; se recuerda por computadora y el mapa aparte cambia junto.
+- Verificado 2026-12-23: driver 63, console 163, typecheck OK; modo oscuro en el navegador a 1440 px, textos con contraste de 4,5 o más.
 
 ## Decisiones vigentes
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
@@ -89,4 +93,4 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Próximo paso
-Probar en el iPhone: punto de alarma, cartel e importe opcional al finalizar, oferta de 15 s y radio con micrófono real.
+Ver en el iPhone el botón de alarma nuevo. Después, GPS en segundo plano en la app de choferes.

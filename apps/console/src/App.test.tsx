@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 
@@ -13,6 +13,7 @@ const reply = (status: number, body: unknown) =>
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -23,6 +24,23 @@ async function submit() {
 }
 
 describe('App', () => {
+  it('modo oscuro: se prende, queda recordado y sigue lo que se elija en otra ventana', async () => {
+    vi.stubGlobal('fetch', reply(200, { token: 't', role: 'operator' }));
+    const theme = () => document.documentElement.dataset.theme;
+    const { unmount } = render(<App />);
+    expect(theme()).toBe('light');
+    await submit();
+    await userEvent.click(await screen.findByRole('button', { name: 'Modo oscuro', pressed: false }));
+    expect(theme()).toBe('dark');
+    unmount();
+    render(<App />);
+    expect(theme()).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Modo oscuro', pressed: true })).toBeInTheDocument();
+    localStorage.setItem('central.theme', 'light');
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'central.theme' })); });
+    expect(theme()).toBe('light');
+  });
+
   it('sin sesión muestra el login; credenciales malas muestran "Usuario o contraseña incorrectos"', async () => {
     vi.stubGlobal('fetch', reply(401, { error: 'invalid_credentials' }));
     render(<App />);
