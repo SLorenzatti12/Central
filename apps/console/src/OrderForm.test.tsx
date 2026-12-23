@@ -56,6 +56,57 @@ describe('OrderForm', () => {
     expect(screen.getByRole('button', { name: 'Cargar pedido' })).toBeEnabled();
   });
 
+  it('Enter en una dirección sin ubicar busca; sin resultados o con falla lo dice, y Escape cierra', async () => {
+    apiMock.mockResolvedValueOnce([]).mockRejectedValueOnce(new Offline());
+    render(<OrderForm {...props} online={false} />);
+    await userEvent.type(screen.getByLabelText('Calle'), 'Mitre{enter}');
+    expect(await screen.findByText(/^Sin resultados/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByText(/^Sin resultados/)).toBeNull();
+    await userEvent.type(screen.getByLabelText('Número'), '5{enter}');
+    expect(apiMock).toHaveBeenLastCalledWith('GET', '/geocode?q=Mitre%205');
+    expect(await screen.findByText(/^No se pudo buscar/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Observación'));
+    expect(screen.queryByText(/^No se pudo buscar/)).toBeNull();
+  });
+
+  it('elegir un resultado pone la calle y la altura en su campo; la cruz borra el origen', async () => {
+    const clear = vi.fn();
+    apiMock.mockResolvedValue([{ label: 'Belgrano 1500', pickup: P }, { label: 'Belgrano', pickup: P }]);
+    render(<OrderForm {...props} online={false} onPickClear={clear} />);
+    expect(screen.queryByRole('button', { name: 'Quitar origen' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Calle'), 'belgrano');
+    await userEvent.type(screen.getByLabelText('Número'), '1520{enter}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Belgrano 1500' }));
+    expect(screen.getByLabelText('Calle')).toHaveValue('Belgrano');
+    expect(screen.getByLabelText('Número')).toHaveValue('1500');
+    clear.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Quitar origen' }));
+    expect(screen.getByLabelText('Calle')).toHaveValue('');
+    expect(screen.getByLabelText('Calle')).toHaveFocus();
+    expect(screen.getByLabelText('Número')).toHaveValue('');
+    expect(screen.queryByText('Punto marcado')).toBeNull();
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it('si el resultado no trae altura, conserva la escrita y avisa que no es exacta', async () => {
+    apiMock.mockResolvedValue([{ label: 'Belgrano', pickup: P }]);
+    render(<OrderForm {...props} online={false} />);
+    await userEvent.type(screen.getByLabelText('Calle'), 'belgrano');
+    await userEvent.type(screen.getByLabelText('Número'), '1520{enter}');
+    await userEvent.click(await screen.findByRole('button', { name: /^Belgrano.*sin altura exacta$/ }));
+    expect(screen.getByLabelText('Calle')).toHaveValue('Belgrano');
+    expect(screen.getByLabelText('Número')).toHaveValue('1520');
+  });
+
+  it('después de cargar, el cursor vuelve al teléfono para el próximo llamado', async () => {
+    apiMock.mockResolvedValue({});
+    render(<OrderForm {...props} pick={P} />);
+    await userEvent.type(screen.getByLabelText('Calle'), 'Mitre 1{enter}');
+    expect(await screen.findByText('Pedido cargado')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Teléfono')).toHaveFocus());
+  });
+
   it('botón deshabilitado sin punto', async () => {
     render(<OrderForm {...props} />);
     await userEvent.type(screen.getByLabelText('Calle'), 'Algo 1');

@@ -62,7 +62,7 @@ describe('hub', () => {
     const o = await connect(opTok);
     const s = await o.waitFor('snapshot');
     expect(s.moviles).toHaveLength(1);
-    expect(s.moviles[0]).toMatchObject({ driverId: 'd1', label: 'Auto 1 · Juan' });
+    expect(s.moviles[0]).toMatchObject({ driverId: 'd1', label: 'Auto 1 · Juan', plate: 'AAA111' });
     expect(s.orders).toEqual([]); expect(s.queue).toHaveLength(1); expect(s.sanctions).toEqual([]);
     o.ws.close();
     const o2 = await connect(opTok);

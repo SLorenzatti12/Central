@@ -32,6 +32,7 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
   const [micOff, setMicOff] = useState(!canRecord());
   const rec = useRef<{ recording: Awaited<ReturnType<typeof startRecording>>; to: string } | null>(null);
 
+  const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!online) return;
     const since = new Date(Date.now() - 12 * 3600_000).toISOString();
@@ -39,6 +40,7 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
   }, [online]);
 
   const all = [...new Map([...history, ...live.messages].map((m) => [m.id, m])).values()].sort((a, b) => a.at.localeCompare(b.at));
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [all.length]);
   const gone = to !== 'all' && !live.moviles[to]?.connected; // un privado nunca pasa a ser para todos
   const who = (m: MessageView) => live.moviles[m.from]?.label ?? (m.to === 'operators' ? 'Móvil' : 'Central');
 
@@ -75,9 +77,9 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
   }
 
   return (
-    <section className="messages">
-      <h2>Mensajes</h2>
-      <ul>
+    <section className="messages" aria-label="Mensajes">
+      {all.length === 0 && <p className="empty">Sin mensajes en este turno</p>}
+      <ul ref={list}>
         {all.map((m) => (
           <li key={m.id}>
             <strong>{who(m)}</strong> <small>{hhmm(m.at)}</small> {m.text}
@@ -91,8 +93,8 @@ export function Messages({ live, online = true }: { live: Live; online?: boolean
           {Object.values(live.moviles).filter((m) => m.connected).map((m) => <option key={m.driverId} value={m.driverId}>{m.label}</option>)}
           {gone && <option value={to}>{live.moviles[to]?.label ?? 'Móvil'}</option>}
         </select>
-        <input aria-label="Mensaje" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" disabled={sending || gone}>Enviar</button>
+        <input aria-label="Mensaje" placeholder="Escribí un mensaje" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="go" disabled={sending || gone}>Enviar</button>
         <button type="button" disabled={micOff || gone} title={micOff ? 'Micrófono no disponible' : undefined} onClick={() => void toggleRec()}>
           {recording ? 'Detener y enviar' : 'Grabar'}
         </button>

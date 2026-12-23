@@ -34,7 +34,7 @@ export type ToOperator =
 /** Viaje en curso del chofer, como lo devuelve GET /driver/me. */
 export interface Trip extends TripInfo { orderId: string; status: OrderStatus; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null }
 
-export type MovilView = Movil & { signal: boolean; sanctioned: boolean; label: string };
+export type MovilView = Movil & { signal: boolean; sanctioned: boolean; label: string; plate: string };
 export interface MessageView { id: string; from: string; to: string; text: string | null; audioUrl: string | null; at: string }
 
 const inRange = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;

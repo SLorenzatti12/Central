@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MessageView } from '@central/core';
 import { api, audioBlobUrl } from './api';
+import { Icon } from './icons';
 import type { Live } from './live';
 import { canRecord, startRecording } from './record';
 import { hhmm } from './time';
@@ -220,9 +221,10 @@ export function Radio({ live, now, online = true }: { live: Live; now: Date; onl
         onKeyUp={(e) => { if (isTalkKey(e.key)) void talk.release(); }}
         onBlur={() => void talk.release()}
       >
-        {talk.phase === 'recording' && talk.to
+        <Icon name="mic" />
+        <span>{talk.phase === 'recording' && talk.to
           ? `Soltá para enviar a ${name(talk.to)}`
-          : selected ? `Hablar a ${name(selected)}` : 'Mantener para hablar'}
+          : selected ? `Hablar a ${name(selected)}` : 'Mantener para hablar'}</span>
       </button>
       {talk.failed && <p className="error" role="alert">No se pudo enviar el audio</p>}
       {player.blocked && <button type="button" onClick={player.resume}>Activar sonido</button>}

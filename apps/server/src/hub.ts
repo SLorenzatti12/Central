@@ -38,7 +38,7 @@ export class Hub {
 
   view(m: Movil): MovilView {
     const now = this.now();
-    return { ...m, signal: hasSignal(m, now, this.app.getConfig()), sanctioned: isSanctioned(m.driverId, this.sanctions, now), label: this.fleet.label(m.driverId) };
+    return { ...m, signal: hasSignal(m, now, this.app.getConfig()), sanctioned: isSanctioned(m.driverId, this.sanctions, now), label: this.fleet.label(m.driverId), plate: this.fleet.plate(m.driverId) };
   }
 
   private send(ws: WebSocket | undefined, msg: ToDriver | ToOperator): void {
@@ -117,7 +117,7 @@ export class Hub {
 
     const id = auth.subjectId;
     const [d] = await sql`select name, attrs from drivers where id = ${id}`;
-    const [v] = await sql`select label, attrs from vehicles where id = ${auth.vehicleId}`;
+    const [v] = await sql`select label, plate, attrs from vehicles where id = ${auth.vehicleId}`;
     if (!d || !v) { socket.close(4401, 'unauthorized'); return null; }
     // Tras un reinicio la flota está vacía pero la oferta vigente sigue en DB: se reanuda.
     const resumed = this.fleet.get(id)?.pendingOfferOrderId ? null : await offeredTo(sql, id, this.now());
@@ -126,7 +126,7 @@ export class Hub {
     const old = this.drivers.get(id);
     this.drivers.set(id, socket);
     if (old && old !== socket) old.close(4000, 'replaced');
-    const movil = this.fleet.connect(id, auth.vehicleId!, { driver: d.attrs as Filter[], vehicle: v.attrs as Filter[] }, `${v.label} · ${d.name}`);
+    const movil = this.fleet.connect(id, auth.vehicleId!, { driver: d.attrs as Filter[], vehicle: v.attrs as Filter[] }, `${v.label} · ${d.name}`, v.plate);
     if (resumed) { this.fleet.setPendingOffer(id, resumed.id); this.offers.set(id, offerMsg(resumed)); }
     this.fleet.setAlert(id, alert);
     if (alert) this.send(socket, { t: 'alert', active: true });

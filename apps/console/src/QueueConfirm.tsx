@@ -25,7 +25,7 @@ export function QueueConfirm({ live, dispatchLocal }: { live: Live; dispatchLoca
   return (
     <div className="modal" role="dialog" aria-modal="true">
       <p>¿El móvil {live.moviles[q.driverId]?.label ?? q.driverId} sigue en la central?</p>
-      <button onClick={() => void answer(true)}>Sí</button>
+      <button className="go" onClick={() => void answer(true)}>Sí</button>
       <button onClick={() => void answer(false)}>No</button>
       {error && <p className="error" role="alert">{error}</p>}
     </div>

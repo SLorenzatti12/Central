@@ -45,11 +45,11 @@ export function Shift() {
     }
   }
   const field = (k: keyof typeof text, name: string) => (
-    <label>{name} <textarea value={text[k]} onChange={(e) => setText({ ...text, [k]: e.target.value })} /></label>
+    <label className="area"><span>{name}</span><textarea rows={2} value={text[k]} onChange={(e) => setText({ ...text, [k]: e.target.value })} /></label>
   );
 
   return (
-    <section>
+    <div className="shift">
       <button onClick={() => void run(async () => { setSummary((await api<{ summary: Summary }>('GET', '/shift/summary')).summary); setClosed(false); })}>Cerrar turno</button>
       {closed && <p role="status">Turno cerrado</p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -61,7 +61,7 @@ export function Shift() {
           <p>Objetos perdidos: {last.lostItems}</p>
           <p>Reclamos: {last.complaints}</p>
           <p>Observaciones: {last.notes}</p>
-          <button onClick={() => setLast(null)}>Entendido</button>
+          <button className="go" onClick={() => setLast(null)}>Entendido</button>
         </div>
       )}
       {summary && (
@@ -71,10 +71,10 @@ export function Shift() {
           {field('lostItems', 'Objetos perdidos')}
           {field('complaints', 'Reclamos')}
           {field('notes', 'Observaciones')}
-          <button disabled={busy} onClick={() => void run(async () => { await api('POST', '/shift/close', text); setSummary(null); setText({ lostItems: '', complaints: '', notes: '' }); setClosed(true); })}>Confirmar cierre</button>
+          <button className="go" disabled={busy} onClick={() => void run(async () => { await api('POST', '/shift/close', text); setSummary(null); setText({ lostItems: '', complaints: '', notes: '' }); setClosed(true); })}>Confirmar cierre</button>
           <button onClick={() => setSummary(null)}>Cancelar</button>
         </div>
       )}
-    </section>
+    </div>
   );
 }
