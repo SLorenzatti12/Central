@@ -47,12 +47,12 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - No verificado: "Activar sonido" en un navegador real (Chromium automático no bloquea el sonido), ni la grabación con micrófono real.
 - Estado: mergeado a `main` (PR #8).
 
-## En curso — Grupo 4, parte 1: destino e importe (rama `SLorenzatti12/grupo4-tarifa`)
+## Hecho — Grupo 4, parte 1: destino e importe
 - Diseño: `docs/superpowers/specs/2026-12-23-paridad-grupo4-tarifa-design.md`. La fórmula es del usuario; el resto lo decidí yo y tiene puntos **[a confirmar]**.
 - Hecho: destino en el formulario, importe estimado por calle (OSRM), destino e importe en las tablas, tarifa editable en Admin. Migración 006.
 - Verificado 2026-12-23: core 65, server 143, console 141, driver 57, simulator 11, typecheck OK; navegador a 1440 y 1024 px con OSRM real (3054 m = $35.970).
 - No verificado: "Buscar destino" en el navegador (sólo en tests; ahí probé marcando en el mapa).
-- Estado: PR abierta, falta que el usuario la revise.
+- Estado: mergeado a `main` (PR #10).
 
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
@@ -60,6 +60,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
 - En simulación, los pedidos del simulador muestran "admin" como operador (el simulador entra como admin).
 - La oferta al chofer vence a los 15 s (pedido del usuario, 2026-12-23). Se cambia en Admin → "Segundos de oferta" (mínimo 15). La operadora sigue teniendo 60 s para contestar "¿está en la fila?" (`STALE_PENDING_MS`).
+- Tarifa (confirmada por el usuario, 2026-12-23): bajada de bandera $2200, que es el mínimo, + $1100 por cuadra de 100 m; la empezada, al 70% (provisorio). Sin nocturna ni diferencia por zona.
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
@@ -76,9 +77,8 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - sin conexión, el cambio de la nota no se guarda.
 - **Grupo 4 (zonas y tarifa):**
   - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
-  - ¿Son $1100 por cuadra, o $110? Con $1100, un viaje de 3 km da unos $36.000.
   - ¿El importe es el estimado antes de salir, o lo que marque el recorrido real?
   - ¿El chofer tiene que ver destino e importe, y en qué momento (en la oferta o al aceptar)?
 
 ## Próximo paso
-Revisar y mergear la PR de tarifa. Probar la radio con micrófono real y la oferta de 15 s en el iPhone. Con las zonas, diseñar la parte 2 del Grupo 4.
+Probar la radio con micrófono real y la oferta de 15 s en el iPhone. Con las zonas, diseñar la parte 2 del Grupo 4.
