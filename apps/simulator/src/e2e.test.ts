@@ -49,6 +49,12 @@ describe('simulador de punta a punta', () => {
       if (msg.t === 'offer') offers.push({ orderId: msg.orderId, driverId, inQueue: a.fleet.queue().some(e => e.driverId === driverId) });
       toDriver(driverId, msg);
     };
+    // La operadora contesta "sí, está en la fila". A 240x una pausa de 190 ms ya deja a un móvil "sin señal", y sin respuesta el pedido pasaba a manual.
+    const toOperators = a.hub.toOperators.bind(a.hub);
+    a.hub.toOperators = msg => {
+      toOperators(msg);
+      if (msg.t === 'queue_confirm') void a.dispatcher.confirmQueue(msg.orderId, msg.driverId, true).catch(() => {}); // el pedido pudo cambiar mientras tanto
+    };
     stopTick = startTick(a.dispatcher, 50);
     await a.listen({ host: '127.0.0.1', port: 0 });
     const baseUrl = `http://127.0.0.1:${(a.server.address() as { port: number }).port}`;
@@ -83,7 +89,8 @@ describe('simulador de punta a punta', () => {
     };
 
     // Determinista: con la fila ocupada, un pedido en persona explícito (antes del azar) debe ofrecerse a un móvil que estaba en ella.
-    const ready = () => a.fleet.queue().some(e => { const m = a.fleet.get(e.driverId); return !!m && m.connected && !m.pendingOfferOrderId && !a.hub.view(m).sanctioned; });
+    // Tiene que estar estacionado (se queda 3 min o más): uno de paso puede salir de la fila justo antes del despacho.
+    const ready = () => a.fleet.queue().some(e => { const m = a.fleet.get(e.driverId); return sims[Number(e.driverId.slice(3)) - 1]!['loitering'] && !!m && m.connected && !m.pendingOfferOrderId && !a.hub.view(m).sanctioned; });
     for (let t = 0; !ready(); t += 100) {
       if (t > 30_000) throw new Error('Ningún móvil quedó elegible en la fila de la central en 30 s');
       await sleep(100);

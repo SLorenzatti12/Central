@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { Sql } from './db.js';
 import type { EtaProvider } from './eta.js';
 import type { DispatchConfig } from '@central/core';
@@ -19,10 +19,16 @@ import { Dispatcher } from './dispatcher.js';
 export interface AppDeps {
   sql: Sql; eta: EtaProvider; now?: () => Date; audioDir: string; fetchImpl?: typeof fetch;
   config?: { current: DispatchConfig };
+  logger?: { stream: { write(line: string): void } };
 }
 
+/** La ruta sin sus valores: la URL lleva tokens, teléfonos y direcciones, que no van a los logs. */
+const req = (r: FastifyRequest) => ({ method: r.method, route: r.routeOptions?.url ?? 'desconocida', remoteAddress: r.ip });
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ ajv: { customOptions: { coerceTypes: false } }, logger: process.env.NODE_ENV !== 'test' && !process.env.VITEST });
+  const app = Fastify({ ajv: { customOptions: { coerceTypes: false } }, logger: (deps.logger || (process.env.NODE_ENV !== 'test' && !process.env.VITEST)) && { ...deps.logger, serializers: { req } } });
+  // El 404 de Fastify también escribe la URL entera.
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found' }));
   // Config en memoria: PUT /admin/config la refresca; los demás módulos leen app.getConfig() (sync).
   const config = { current: await getConfig(deps.sql) };
   app.decorate('deps', { ...deps, config });
