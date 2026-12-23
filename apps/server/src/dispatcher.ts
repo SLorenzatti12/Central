@@ -22,6 +22,8 @@ export class Conflict extends Error {
 export interface DispatcherDeps { sql: Sql; fleet: Fleet; hub: Hub; eta: EtaProvider; now: () => Date }
 
 const SYSTEM = 'system';
+/** Espera de un pendiente antes de pasar a manual (incluye la respuesta de la operadora a queue_confirm). Aparte del plazo del chofer. */
+const STALE_PENDING_MS = 60_000;
 
 export class Dispatcher {
   // Todo lo que crea ofertas pasa en serie: dos despachos simultáneos nunca eligen el mismo móvil.
@@ -227,7 +229,7 @@ export class Dispatcher {
       if (await this.transition(o.id, { type: 'dispatch' }, SYSTEM)) await this.dispatch(o.id);
     });
     // Pendiente sin movimiento (despacho fallido, queue_confirm sin respuesta, reinicio a mitad): a manual.
-    await each(async () => stalePending(sql, new Date(this.d.now().getTime() - (await getConfig(sql)).offerTimeoutSec * 1000)), async o => {
+    await each(() => stalePending(sql, new Date(this.d.now().getTime() - STALE_PENDING_MS)), async o => {
       await this.transition(o.id, { type: 'to_manual', reason: 'no_candidates' }, SYSTEM);
     });
     for (const m of fleet.list()) {

@@ -52,13 +52,13 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
 - En simulación, los pedidos del simulador muestran "admin" como operador (el simulador entra como admin).
-- La oferta al chofer vence a los 15 s (pedido del usuario, 2026-12-23). Se cambia en Admin → "Segundos de oferta" (mínimo 15).
+- La oferta al chofer vence a los 15 s (pedido del usuario, 2026-12-23). Se cambia en Admin → "Segundos de oferta" (mínimo 15). La operadora sigue teniendo 60 s para contestar "¿está en la fila?" (`STALE_PENDING_MS`).
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
 - GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s.
 - La prioridad no cambia a quién se le ofrece el viaje. Si tiene que ganar móviles, es un cambio aparte en el despacho.
-- La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
+- La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa. El e2e del simulador (240x) también falla con la CPU ocupada (`e2e.test.ts:127`), igual con ofertas de 15 o de 60 s.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Preguntas para el usuario (necesarias para seguir)

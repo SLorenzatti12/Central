@@ -252,7 +252,7 @@ describe('dispatcher', () => {
     const lost = await order(); // p.ej. dispatch que falló después de pasar a pending
     await d.dispatch(q.id);
     expect(toOps).toContainEqual({ t: 'queue_confirm', orderId: q.id, driverId: 'd1' });
-    now = at(14); await d.runTickOnce();
+    now = at(59); await d.runTickOnce();
     expect([await status(q.id), await status(lost.id)]).toEqual(['pending', 'pending']);
     now = at(2); await d.runTickOnce();
     expect([await status(q.id), await status(lost.id)]).toEqual(['manual', 'manual']);
