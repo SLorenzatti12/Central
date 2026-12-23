@@ -15,6 +15,7 @@ class FakeWs implements WsLike {
   drop(code: number) { this.onclose?.({ code }); }
 }
 
+const dest = { destination: null, dropoff: null, fare: null, finalFare: null, prepaid: false };
 const trip = { orderId: 'o1', status: 'assigned', address: 'a', pickup: { lat: 1, lon: 2 }, observation: null, payment: 'cash', scheduledAt: null };
 
 function setup(over: { fix?: { lat: number; lon: number } | null; free?: boolean; last?: string | null } = {}) {
@@ -65,17 +66,17 @@ describe('Conn', () => {
     const t = setup();
     t.c.start(); t.sockets[0]!.open(); await flush();
     t.urls.length = 0;
-    t.sockets[0]!.push({ t: 'trip_state', orderId: 'zz', status: 'assigned' }); await flush();
+    t.sockets[0]!.push({ t: 'trip_state', orderId: 'zz', status: 'assigned', ...dest }); await flush();
     expect(t.urls).toEqual(['http://srv/driver/me']);
-    expect(t.actions).toContainEqual({ t: 'server', msg: { t: 'trip_state', orderId: 'zz', status: 'assigned' } });
+    expect(t.actions).toContainEqual({ t: 'server', msg: { t: 'trip_state', orderId: 'zz', status: 'assigned', ...dest } });
   });
 
   it('trip_state de la oferta conocida no pide me', async () => {
     const t = setup();
     t.c.start(); t.sockets[0]!.open(); await flush(); t.urls.length = 0;
     t.sockets[0]!.push({ t: 'offer', orderId: 'o1', address: 'a', pickup: trip.pickup, observation: null, payment: 'cash', scheduledAt: null, deadline: '' });
-    t.sockets[0]!.push({ t: 'trip_state', orderId: 'o1', status: 'assigned' });
-    t.sockets[0]!.push({ t: 'trip_state', orderId: 'o1', status: 'en_route' }); await flush();
+    t.sockets[0]!.push({ t: 'trip_state', orderId: 'o1', status: 'assigned', ...dest });
+    t.sockets[0]!.push({ t: 'trip_state', orderId: 'o1', status: 'en_route', ...dest }); await flush();
     expect(t.urls).toEqual([]);
   });
 

@@ -10,7 +10,7 @@ export interface Order {
   channel: Channel; phone: string | null; scheduledAt: Date | null;
   driverId: string | null; offerDeadline: Date | null; everManual: boolean;
   distanceM: number | null; startedAt: Date | null; createdByName: string | null; priority: boolean;
-  destination: string | null; dropoff: LatLon | null; fare: number | null; // fare: pesos, estimado al crear
+  destination: string | null; dropoff: LatLon | null; fare: number | null; finalFare: number | null; // pesos: fare es el estimado al crear; finalFare, por el recorrido real
   createdAt: Date; finishedAt: Date | null; cancelReason: string | null; cancelledAt: Date | null;
 }
 
@@ -20,7 +20,7 @@ export type OrderEvent =
   | { type: 'accept'; driverId: string }
   | { type: 'reject'; driverId: string; reason: 'rejected' | 'timeout' }
   | { type: 'to_manual'; reason: 'no_candidates' | 'queue_declined' }
-  | { type: 'start_route' } | { type: 'pickup' } | { type: 'finish' }
+  | { type: 'start_route' } | { type: 'pickup' } | { type: 'finish'; finalFare: number | null }
   | { type: 'cancel'; reason: string };
 
 export interface DispatchConfig {

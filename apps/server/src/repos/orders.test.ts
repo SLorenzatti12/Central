@@ -12,7 +12,7 @@ let n = 0;
 const mk = (p: Partial<Order> = {}): Order => ({
   id: `o${++n}`, status: 'pending', address: 'Calle 1', pickup: { lat: -31.4, lon: -62.08 },
   observation: null, filters: ['ac'], payment: 'cash', prepaid: false, channel: 'phone', phone: null,
-  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null,
+  scheduledAt: null, driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null,
   createdAt: T0, finishedAt: null, cancelReason: null, cancelledAt: null, ...p,
 });
 
@@ -74,7 +74,7 @@ describe('orders repo', () => {
     const [c] = await sql`select cancelled_at from orders where id = ${o.id}`;
     expect(c!.cancelled_at).toEqual(T0);
     expect((await getOrder(sql, o.id))!.cancelledAt).toEqual(T0);
-    await expect(transitionOrder(sql, 'nope', { type: 'finish' }, T0, 'x')).rejects.toBeInstanceOf(StaleOrder);
+    await expect(transitionOrder(sql, 'nope', { type: 'finish', finalFare: null }, T0, 'x')).rejects.toBeInstanceOf(StaleOrder);
   });
 
   it('conditional update rejects stale status', async () => {

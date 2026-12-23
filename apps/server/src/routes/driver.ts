@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Trip } from '@central/core';
 import { requireAuth } from '../auth.js';
+import { tripInfo } from '../hub.js';
 import { tripOf } from '../repos/orders.js';
 import { activeSanctions } from '../repos/sanctions.js';
 
@@ -20,7 +21,7 @@ export async function driverRoutes(app: FastifyInstance): Promise<void> {
     const o = await tripOf(sql, id);
     const trip: Trip | null = o && {
       orderId: o.id, status: o.status, address: o.address, pickup: o.pickup, observation: o.observation,
-      payment: o.payment, scheduledAt: o.scheduledAt?.toISOString() ?? null,
+      payment: o.payment, scheduledAt: o.scheduledAt?.toISOString() ?? null, ...tripInfo(o),
     };
     const until = (await activeSanctions(sql, now())).filter(s => s.driverId === id).map(s => s.until.getTime());
     return { label, trip, sanctionedUntil: until.length ? new Date(Math.max(...until)).toISOString() : null };

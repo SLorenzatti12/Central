@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Order, type Sanction, type ToDriver, type ToOperator } from '@central/core';
+import { hasSignal, isSanctioned, parseDriverMsg, type DriverMsg, type Filter, type Movil, type MovilView, type Order, type Sanction, type ToDriver, type ToOperator, type TripInfo } from '@central/core';
 import { sessionFromToken } from './auth.js';
 import type { Fleet } from './fleet.js';
 import { insertFix } from './repos/fixes.js';
@@ -15,6 +15,9 @@ export const offerMsg = (o: Order): Extract<ToDriver, { t: 'offer' }> => ({
   t: 'offer', orderId: o.id, address: o.address, pickup: o.pickup, observation: o.observation, payment: o.payment,
   scheduledAt: o.scheduledAt?.toISOString() ?? null, deadline: o.offerDeadline!.toISOString(),
 });
+
+export const tripInfo = ({ destination, dropoff, fare, finalFare, prepaid }: Order): TripInfo => ({ destination, dropoff, fare, finalFare, prepaid });
+export const tripMsg = (o: Order): ToDriver => ({ t: 'trip_state', orderId: o.id, status: o.status, ...tripInfo(o) });
 
 type DriverHandler = (driverId: string, m: DriverMsg) => Promise<void>;
 
@@ -123,7 +126,7 @@ export class Hub {
     if (old && old !== socket) old.close(4000, 'replaced');
     const movil = this.fleet.connect(id, auth.vehicleId!, { driver: d.attrs as Filter[], vehicle: v.attrs as Filter[] }, `${v.label} · ${d.name}`);
     if (resumed) { this.fleet.setPendingOffer(id, resumed.id); this.offers.set(id, offerMsg(resumed)); }
-    if (trip) { this.fleet.setState(id, 'busy', this.now()); this.send(socket, { t: 'trip_state', orderId: trip.id, status: trip.status }); }
+    if (trip) { this.fleet.setState(id, 'busy', this.now()); this.send(socket, tripMsg(trip)); }
     this.pushMovil(id);
     const pending = this.fleet.get(id)?.pendingOfferOrderId ?? movil.pendingOfferOrderId;
     const offer = this.offers.get(id);

@@ -16,7 +16,7 @@ function toOrder(r: Record<string, any>): Order {
     observation: r.observation, filters: r.filters, payment: r.payment, prepaid: r.prepaid,
     channel: r.channel, phone: r.phone, scheduledAt: r.scheduled_at, driverId: r.driver_id,
     offerDeadline: r.offer_deadline, everManual: r.ever_manual, distanceM: r.distance_m, startedAt: r.started_at, createdByName: r.created_by_name, priority: r.priority,
-    destination: r.destination, dropoff: r.dropoff_lat === null ? null : { lat: r.dropoff_lat, lon: r.dropoff_lon }, fare: r.fare, createdAt: r.created_at,
+    destination: r.destination, dropoff: r.dropoff_lat === null ? null : { lat: r.dropoff_lat, lon: r.dropoff_lon }, fare: r.fare, finalFare: r.final_fare, createdAt: r.created_at,
     finishedAt: r.finished_at, cancelReason: r.cancel_reason, cancelledAt: r.cancelled_at,
   };
 }
@@ -56,7 +56,7 @@ export async function transitionOrder(sql: Sql, id: string, ev: OrderEvent, now:
     }
     const upd = await tx`update orders set status = ${next.status}, driver_id = ${next.driverId},
         offer_deadline = ${next.offerDeadline}, ever_manual = ${next.everManual}, finished_at = ${next.finishedAt},
-        cancel_reason = ${next.cancelReason}, distance_m = ${next.distanceM}, started_at = ${next.startedAt}, scheduled_at = ${next.scheduledAt}, updated_at = ${now},
+        cancel_reason = ${next.cancelReason}, distance_m = ${next.distanceM}, started_at = ${next.startedAt}, final_fare = ${next.finalFare}, scheduled_at = ${next.scheduledAt}, updated_at = ${now},
         cancelled_at = case when ${next.status} = 'cancelled' then ${now}::timestamptz else cancelled_at end
       where id = ${id} and status = ${prev.status}`;
     if (upd.count === 0) throw new StaleOrder(id);

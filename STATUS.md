@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (Grupo 4, tarifa)
+Actualizado: 2026-12-23 (destino e importe para el chofer)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -54,7 +54,14 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - No verificado: "Buscar destino" en el navegador (sólo en tests; ahí probé marcando en el mapa).
 - Estado: mergeado a `main` (PR #10).
 
+## En curso — destino e importe para el chofer
+- Rama `SLorenzatti12/chofer-destino`, commit local, sin PR. Aprobado por el usuario el 2026-12-23.
+- El chofer ve destino e importe estimado recién al aceptar; la oferta no los lleva. Con el pasajero a bordo, el mapa marca el destino. Si es prepago dice "Ya está pago: no cobrar".
+- Verificado: core 65, driver 60, server 144 (1 salteado: OSRM real), console 141, simulator 11, typecheck OK. No probado en el iPhone.
+
 ## Decisiones vigentes
+- Zonas: sólo sirven para saber a dónde va el viaje; no cambian el precio ni el despacho (usuario, 2026-12-23).
+- Importe: al cargar es un estimado; el que vale es el del viaje final (usuario, 2026-12-23). Falta diseñar cómo se calcula.
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
@@ -76,9 +83,9 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - la cantidad se resuelve como N pedidos;
   - sin conexión, el cambio de la nota no se guarda.
 - **Grupo 4 (zonas y tarifa):**
-  - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
-  - ¿El importe es el estimado antes de salir, o lo que marque el recorrido real?
-  - ¿El chofer tiene que ver destino e importe, y en qué momento (en la oferta o al aceptar)?
+  - ¿Alcanza con el destino cargado, o hacen falta además zonas con nombre?
+  - Importe final: ¿lo calcula el sistema con el recorrido, o lo carga el chofer?
+- **Alarma silenciosa del chofer** (pedida el 2026-12-23): falta aprobar el diseño.
 
 ## Próximo paso
-Probar la radio con micrófono real y la oferta de 15 s en el iPhone. Con las zonas, diseñar la parte 2 del Grupo 4.
+Probar la radio con micrófono real y la oferta de 15 s en el iPhone. Diseñar la alarma silenciosa y el importe final.

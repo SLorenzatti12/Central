@@ -86,3 +86,4 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .radio-list button[aria-pressed='true'] { background: var(--fondo); font-weight: 700; }
 .dest { font-size: 0.9em; }
 .order-form .fare strong { font-size: 1.2em; }
+.panels summary { font-size: 15px; font-weight: 700; cursor: pointer; }

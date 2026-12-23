@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MapWeb } from '../MapWeb';
-import { nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
+import { fareLabel, finalLabel, nextStep, paymentLabel, STATUS_LABEL, unread } from '../rules';
 import { Messages } from './Messages';
 import { Offer } from './Offer';
 import type { useDriver } from '../useDriver';
@@ -51,7 +51,9 @@ export function Home({ d }: { d: Driver }) {
           <Text style={styles.tripStatus}>{STATUS_LABEL[s.trip.status] ?? s.trip.status}</Text>
           <Text style={styles.tripAddress}>{s.trip.address}</Text>
           {s.trip.observation && <Text style={styles.tripLine}>{s.trip.observation}</Text>}
+          {(s.trip.destination || s.trip.dropoff) && <Text style={styles.tripDest}>→ {s.trip.destination ?? 'Destino marcado en el mapa'}</Text>}
           <Text style={styles.tripLine}>{paymentLabel(s.trip.payment)}</Text>
+          {fareLabel(s.trip) && <Text style={styles.tripDest}>{fareLabel(s.trip)}</Text>}
           {offline && <Text style={styles.offline}>Sin conexión, reintentá</Text>}
           {step && (
             <Pressable
@@ -64,8 +66,18 @@ export function Home({ d }: { d: Driver }) {
           )}
         </View>
       )}
+      {s.done && (
+        <View style={styles.trip}>
+          <Text style={styles.tripStatus}>Viaje finalizado</Text>
+          <Text style={styles.tripAddress}>{finalLabel(s.done)}</Text>
+          {!s.done.prepaid && <Text style={styles.tripLine}>{paymentLabel(s.done.payment)}</Text>}
+          <Pressable style={styles.tripBtn} onPress={() => d.dispatch({ t: 'clearDone' })}>
+            <Text style={styles.tripBtnText}>Listo</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={styles.map}>
-        <MapWeb me={fix} pickup={s.trip?.pickup ?? null} />
+        <MapWeb me={fix} target={(s.trip?.status === 'on_board' ? s.trip.dropoff : null) ?? s.trip?.pickup ?? null} />
       </View>
       <Pressable
         style={[styles.state, { backgroundColor: s.free ? '#facc15' : '#2563eb' }, busyTrip && styles.disabled]}
@@ -102,6 +114,7 @@ const styles = StyleSheet.create({
   tripStatus: { color: '#1d4ed8', fontWeight: '700', marginBottom: 4 },
   tripAddress: { fontSize: 22, fontWeight: '800', marginBottom: 4 },
   tripLine: { fontSize: 16, marginBottom: 4 },
+  tripDest: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
   offline: { color: '#c62828', fontWeight: '600', marginBottom: 8 },
   tripBtn: { marginTop: 8, backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 18, alignItems: 'center' },
   tripBtnText: { color: '#fff', fontSize: 20, fontWeight: '800' },

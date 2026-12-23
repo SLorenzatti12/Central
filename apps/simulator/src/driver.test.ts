@@ -85,7 +85,7 @@ describe('SimDriver', () => {
   it('abandons the trip on trip_state cancelled', async () => {
     const s = setup({}); const ws = await boot(s);
     ws.push(offer); await vi.advanceTimersByTimeAsync(8_000);
-    ws.push({ t: 'trip_state', orderId: 'o1', status: 'cancelled' }); await vi.advanceTimersByTimeAsync(40 * 60_000);
+    ws.push({ t: 'trip_state', orderId: 'o1', status: 'cancelled', destination: null, dropoff: null, fare: null, finalFare: null, prepaid: false }); await vi.advanceTimersByTimeAsync(40 * 60_000);
     expect(ws.types()).toEqual(['offer_reply', 'trip:start_route']);
     s.d.stop();
   });

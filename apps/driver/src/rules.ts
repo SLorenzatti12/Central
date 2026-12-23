@@ -1,4 +1,4 @@
-import type { MessageView, OrderStatus, Payment } from '@central/core';
+import type { MessageView, OrderStatus, Payment, Trip } from '@central/core';
 
 const R = 6_371_000;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -25,6 +25,15 @@ const PAYMENT: Record<Payment, string> = {
   cash: 'Efectivo', transfer: 'Transferencia', debit: 'Débito', qr: 'QR', company: 'Cuenta empresa', art: 'ART',
 };
 export const paymentLabel = (p: Payment): string => PAYMENT[p];
+
+// A mano: el toLocaleString de Hermes no separa miles igual en todos los teléfonos.
+const money = (n: number) => `$ ${String(n).replace(/\B(?=(\d{3})+$)/g, '.')}`;
+export const fareLabel = ({ fare, prepaid }: Pick<Trip, 'fare' | 'prepaid'>): string | null =>
+  prepaid ? 'Ya está pago: no cobrar' : fare === null ? null : `Importe estimado: ${money(fare)}`;
+
+/** Lo que se cobra al terminar: el final; si no se pudo calcular, el estimado dicho como tal. */
+export const finalLabel = (t: Pick<Trip, 'fare' | 'finalFare' | 'prepaid'>): string =>
+  t.finalFare !== null && !t.prepaid ? money(t.finalFare) : fareLabel(t) ?? 'Importe sin calcular: consultá a la central';
 
 const STEPS: Partial<Record<OrderStatus, { step: 'start_route' | 'pickup' | 'finish'; label: string }>> = {
   assigned: { step: 'start_route', label: 'Voy en camino' },
