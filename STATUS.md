@@ -45,7 +45,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - console 134 tests, typecheck OK; revisiones por tarea y revisión final con un arreglo, todo aprobado;
   - en el navegador con el simulador: la llamada aparece y suena, y "Hablar" le llega al móvil; la ventana chica (1024 px) se ve bien.
 - No verificado: "Activar sonido" en un navegador real (Chromium automático no bloquea el sonido), ni la grabación con micrófono real.
-- Estado: PR abierta, falta mergear.
+- Estado: mergeado a `main` (PR #8).
 
 ## Decisiones vigentes
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
@@ -68,7 +68,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - sin conexión, el cambio de la nota no se guarda.
 - **Grupo 4 (zonas y tarifa):**
   - ¿Cuáles son las zonas de la ciudad (nombres y límites, o un mapa)?
-  - ¿Cómo se calcula el importe: tabla zona→zona, por km, o con un mínimo? ¿Hay tarifa nocturna?
+  - Importe (dato del usuario, de memoria, a confirmar): bajada de bandera $2200 y $1100 por cuadra. Falta: ¿cuántos metros es una cuadra para el cálculo? ¿Hay mínimo o tarifa nocturna? ¿Las zonas cambian el precio?
 
 ## Próximo paso
-Mergear el Grupo 3 y probar el panel con micrófono real. Después, con las respuestas del Grupo 4, diseñar zonas y tarifa.
+Probar el panel de radio con micrófono real. Con las zonas y el resto de la tarifa, diseñar el Grupo 4.
