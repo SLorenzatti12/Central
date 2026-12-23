@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (importe final y alarma silenciosa)
+Actualizado: 2026-12-23 (rediseño de la consola)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -61,9 +61,9 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
    - La consola suma "Últimos finalizados" con estimado y final **[a confirmar]**.
 3. **Alarma silenciosa** (`SLorenzatti12/alarma-silenciosa`). Diseño: `docs/superpowers/specs/2026-12-23-alarma-silenciosa-design.md`. Migración 008.
    - Chofer: punto arriba a la derecha, 2 s apretado. Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
-- Aparte, sólo local (`SLorenzatti12/mapa-aparte`, sobre la 3): con el mapa en otra ventana, la consola ocupa todo el ancho (pedido del usuario).
-  - El mapa vuelve al marcar un punto y al cerrar la otra ventana. "Ver en el mapa" centra la otra ventana.
-  - Verificado: console 153, typecheck OK; navegador a 1920 y 960 px.
+- Aparte, sólo local, sobre la 3 (`SLorenzatti12/consola-premium`, incluye `mapa-aparte`). Diseño: `docs/superpowers/specs/2026-12-23-consola-rediseno-design.md`.
+  - Rediseño de la consola en una pantalla, Sanciones en su pestaña, mapa aparte a todo el ancho, y número o patente en el mapa. Falta que el usuario lo revise.
+  - Verificado: core 72, driver 64, console 159, server 157 (1 salteado), simulator 11, typecheck OK; navegador de 960 a 1920 px, contraste de textos 4,5 o más.
 - Verificado 2026-12-23 sobre las tres juntas: core 72, driver 64, console 150, server 157 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador a 1440 y 1024 px con servidor real (alarma completa, importe final y finalizados).
 - No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa).
 

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { EMPTY, type Live } from './live';
 import { MapView } from './MapView';
 
@@ -19,10 +19,10 @@ vi.mock('react-leaflet', () => ({
   ),
 }));
 vi.mock('./api', () => ({ api: vi.fn(() => Promise.resolve({ centralZone: [] })) }));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => { vi.clearAllMocks(); localStorage.clear(); });
 
 const order = (p: object) => ({ id: 'o1', status: 'manual', address: 'Dante Alighieri 1320', pickup: { lat: -31.43, lon: -62.08 }, driverId: null, ...p });
-const movil = (withFix: boolean) => ({ driverId: 'd1', label: '12', connected: true, signal: true, state: 'busy', sanctioned: false, lastFix: withFix ? { pos: { lat: -31.44, lon: -62.09 } } : null });
+const movil = (withFix: boolean) => ({ driverId: 'd1', label: 'Móvil 12 · Juan', plate: 'AB123CD', connected: true, signal: true, state: 'busy', sanctioned: false, lastFix: withFix ? { pos: { lat: -31.44, lon: -62.09 } } : null });
 const mk = (o: object, m?: object): Live => ({ ...EMPTY, orders: { o1: o } as never, moviles: m ? ({ d1: m } as never) : {} });
 
 it('pedido manual: casita verde con la dirección visible', () => {
@@ -55,4 +55,15 @@ it('línea móvil→pedido sólo en assigned/en_route con posición', () => {
   b.unmount();
   const c = render(<MapView live={mk(order({ status: 'assigned', driverId: 'd1' }), movil(false))} />);
   expect(c.container.querySelector('.movil-line')).toBeNull();
+});
+
+it('el puntito muestra el número o la patente, y recuerda la elección', () => {
+  const live = { ...EMPTY, moviles: { d1: movil(true) } as never };
+  const tag = (c: HTMLElement) => c.querySelector('.leaflet-tooltip')?.textContent;
+  const a = render(<MapView live={live} />);
+  expect(tag(a.container)).toBe('12');
+  fireEvent.click(screen.getByRole('button', { name: 'Patente' }));
+  expect(tag(a.container)).toBe('AB123CD');
+  a.unmount();
+  expect(tag(render(<MapView live={live} />).container)).toBe('AB123CD');
 });

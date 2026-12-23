@@ -3,22 +3,23 @@ import { removeFromQueue, updateQueue, type DispatchConfig, type Filter, type La
 export class Fleet {
   private moviles = new Map<string, Movil>();
   private labels = new Map<string, string>();
+  private plates = new Map<string, string>();
   private q: QueueEntry[] = [];
   constructor(private getCfg: () => DispatchConfig) {}
 
-  connect(driverId: string, vehicleId: string, attrs: { driver: Filter[]; vehicle: Filter[] }, label: string): Movil {
+  connect(driverId: string, vehicleId: string, attrs: { driver: Filter[]; vehicle: Filter[] }, label: string, plate = ''): Movil {
     const prev = this.moviles.get(driverId);
     const m: Movil = prev
       ? { ...prev, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, connected: true }
       : { driverId, vehicleId, driverAttrs: attrs.driver, vehicleAttrs: attrs.vehicle, state: 'free', connected: true, lastFix: null, pendingOfferOrderId: null, alert: false };
-    this.moviles.set(driverId, m); this.labels.set(driverId, label);
+    this.moviles.set(driverId, m); this.labels.set(driverId, label); this.plates.set(driverId, plate);
     return m;
   }
 
   disconnect(driverId: string): void { this.patch(driverId, { connected: false }); }
 
   remove(driverId: string): void {
-    this.moviles.delete(driverId); this.labels.delete(driverId);
+    this.moviles.delete(driverId); this.labels.delete(driverId); this.plates.delete(driverId);
     this.q = removeFromQueue(this.q, driverId);
   }
 
@@ -44,6 +45,7 @@ export class Fleet {
   list(): Movil[] { return [...this.moviles.values()]; }
   get(driverId: string): Movil | undefined { return this.moviles.get(driverId); }
   label(driverId: string): string { return this.labels.get(driverId) ?? driverId; }
+  plate(driverId: string): string { return this.plates.get(driverId) ?? ''; }
   queue(): QueueEntry[] { return [...this.q]; }
 
   private patch(driverId: string, p: Partial<Movil>): Movil | undefined {
