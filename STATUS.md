@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (destino e importe para el chofer)
+Actualizado: 2026-12-23 (importe final y alarma silenciosa)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -54,14 +54,20 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - No verificado: "Buscar destino" en el navegador (sólo en tests; ahí probé marcando en el mapa).
 - Estado: mergeado a `main` (PR #10).
 
-## En curso — destino e importe para el chofer
-- Rama `SLorenzatti12/chofer-destino`, commit local, sin PR. Aprobado por el usuario el 2026-12-23.
-- El chofer ve destino e importe estimado recién al aceptar; la oferta no los lleva. Con el pasajero a bordo, el mapa marca el destino. Si es prepago dice "Ya está pago: no cobrar".
-- Verificado: core 65, driver 60, server 144 (1 salteado: OSRM real), console 141, simulator 11, typecheck OK. No probado en el iPhone.
+## En curso — tres PR encadenados, sin mergear (van en este orden)
+1. **Logs sin datos personales** (`SLorenzatti12/logs-sin-datos`). El registro del servidor guardaba tokens, teléfonos y direcciones en las URLs; ahora guarda sólo la ruta. El e2e del simulador dejó de fallar con la máquina cargada.
+2. **Destino e importe final** (`SLorenzatti12/chofer-destino`). Diseño: `docs/superpowers/specs/2026-12-23-importe-final-design.md`.
+   - El chofer ve destino e importe estimado recién al aceptar; al finalizar, el importe por el recorrido real con GPS. Migración 007.
+   - La consola suma "Últimos finalizados" con estimado y final **[a confirmar]**.
+3. **Alarma silenciosa** (`SLorenzatti12/alarma-silenciosa`). Diseño: `docs/superpowers/specs/2026-12-23-alarma-silenciosa-design.md`. Migración 008.
+   - Chofer: punto arriba a la derecha, 2 s apretado. Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
+- Verificado 2026-12-23 sobre las tres juntas: core 72, driver 64, console 150, server 157 (1 salteado: OSRM real), simulator 11, typecheck OK; navegador a 1440 y 1024 px con servidor real (alarma completa, importe final y finalizados).
+- No verificado: nada de esto en el iPhone (el punto, el panel "Viaje finalizado", el destino en el mapa).
 
 ## Decisiones vigentes
-- Zonas: sólo sirven para saber a dónde va el viaje; no cambian el precio ni el despacho (usuario, 2026-12-23).
-- Importe: al cargar es un estimado; el que vale es el del viaje final (usuario, 2026-12-23). Falta diseñar cómo se calcula.
+- Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
+- Importe: al cargar es un estimado; el que vale es el final, que calcula el sistema con el GPS; los cortes se completan por calle (usuario, 2026-12-23).
+- Alarma silenciosa: sin sirena en la central, alcanza con el cartel rojo (usuario, 2026-12-23).
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
 - La distancia se mide por calle con OSRM. Si OSRM está caído, queda vacía.
 - El mapa en otra ventana es la misma consola abierta con `?mapa`.
@@ -71,9 +77,9 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
-- GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s.
+- GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s. La alarma silenciosa y el importe final también dependen de esto.
 - La prioridad no cambia a quién se le ofrece el viaje. Si tiene que ganar móviles, es un cambio aparte en el despacho.
-- La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa. El e2e del simulador (240x) también falla con la CPU ocupada (`e2e.test.ts:127`), igual con ofertas de 15 o de 60 s.
+- La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Preguntas para el usuario (necesarias para seguir)
@@ -82,10 +88,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - la prioridad no cambia a qué móvil se ofrece;
   - la cantidad se resuelve como N pedidos;
   - sin conexión, el cambio de la nota no se guarda.
-- **Grupo 4 (zonas y tarifa):**
-  - ¿Alcanza con el destino cargado, o hacen falta además zonas con nombre?
-  - Importe final: ¿lo calcula el sistema con el recorrido, o lo carga el chofer?
-- **Alarma silenciosa del chofer** (pedida el 2026-12-23): falta aprobar el diseño.
+- **Importe final:** ¿sirve la tabla "Últimos finalizados" en la consola?
 
 ## Próximo paso
-Probar la radio con micrófono real y la oferta de 15 s en el iPhone. Diseñar la alarma silenciosa y el importe final.
+Mergear los tres PR y probar en el iPhone: punto de alarma, importe al finalizar, oferta de 15 s y radio con micrófono real.
