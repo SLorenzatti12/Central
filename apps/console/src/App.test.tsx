@@ -6,7 +6,7 @@ import { App } from './App';
 vi.mock('./MapView', () => ({ MapView: ({ onPick, pick }: { onPick?: (p: { lat: number; lon: number }) => void; pick?: unknown }) => <>{onPick && <button onClick={() => onPick({ lat: 1, lon: 2 })}>mapa-pick</button>}{pick ? <span>punto-en-mapa</span> : null}</> }));
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: vi.fn((_m: string, path: string) => Promise.resolve(path === '/shift/last' ? { closure: null } : path === '/admin/config' ? { offerTimeoutSec: 30, scheduledLeadMin: 30, signalLostAfterSec: 90, autoSanctionThreshold: 3, autoSanctionWindowMin: 60, autoSanctionDurationMin: 30, fareBase: 2200, fareBlock: 1100, farePartialPct: 70, centralZone: [] } : [])) }));
 const liveBox = vi.hoisted(() => ({ orders: {} as Record<string, unknown> }));
-vi.mock('./useLive', () => ({ useLive: () => ({ live: { moviles: {}, orders: liveBox.orders, sanctions: {}, alerts: {}, queueConfirm: null, messages: [] }, status: 'online', dispatchLocal: () => {} }) }));
+vi.mock('./useLive', () => ({ useLive: () => ({ live: { moviles: {}, orders: liveBox.orders, finished: {}, sanctions: {}, alerts: {}, queueConfirm: null, messages: [] }, status: 'online', dispatchLocal: () => {} }) }));
 
 const reply = (status: number, body: unknown) =>
   vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body });

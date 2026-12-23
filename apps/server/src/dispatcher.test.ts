@@ -333,6 +333,9 @@ describe('dispatcher', () => {
       expect(o).toMatchObject({ status: 'finished', fare: 9999, finalFare: 6270 });
       expect(toDrv.at(-1)![1]).toMatchObject({ t: 'trip_state', status: 'finished', finalFare: 6270 });
     });
+    it('tres cuadras justas no pagan una cuadra empezada por un error de centímetros', async () => {
+      expect((await finish([[1, 0], [11, 99.99], [21, 199.99], [31, 299.99]])).finalFare).toBe(2200 + 3 * 1100);
+    });
     it('un corte se completa por calle', async () => {
       expect((await finish([[1, 0], [301, 100]], street(1000))).finalFare).toBe(2200 + 10 * 1100);
     });

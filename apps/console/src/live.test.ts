@@ -15,7 +15,9 @@ describe('apply', () => {
   it('order finished sale de la lista', () => {
     let s = apply(EMPTY, { t: 'order', order: order('A', 'on_board') });
     s = apply(s, { t: 'order', order: order('A', 'finished') });
+    s = apply(s, { t: 'order', order: order('B', 'cancelled') });
     expect(s.orders).toEqual({});
+    expect(Object.keys(s.finished)).toEqual(['A']);
   });
 
   it('snapshot tras corte reemplaza: el pedido finalizado durante el corte desaparece', () => {
@@ -28,6 +30,7 @@ describe('apply', () => {
   it('snapshot ignora pedidos finalizados o cancelados', () => {
     const s = apply(EMPTY, snap([order('A', 'finished'), order('B', 'cancelled'), order('C', 'manual')]));
     expect(Object.keys(s.orders)).toEqual(['C']);
+    expect(Object.keys(s.finished)).toEqual(['A']);
   });
 
   it('sanción levantada se borra', () => {

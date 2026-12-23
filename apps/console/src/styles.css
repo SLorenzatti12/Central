@@ -96,3 +96,5 @@ table.orders tr.detail td { white-space: normal; background: #f3f4f6; }
 .alerts label { display: flex; flex: 1 1 260px; align-items: center; gap: 6px; }
 .alerts input { flex: 1; min-width: 0; padding: 4px 6px; border: 0; border-radius: 3px; font: inherit; }
 .alerts button { font-weight: 700; cursor: pointer; }
+
+.panels summary { font-size: 15px; font-weight: 700; cursor: pointer; }
