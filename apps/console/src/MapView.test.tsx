@@ -3,14 +3,16 @@ import { render } from '@testing-library/react';
 import { EMPTY, type Live } from './live';
 import { MapView } from './MapView';
 
+const map = vi.hoisted(() => ({ setView: vi.fn() }));
 // jsdom no soporta los renderers vectoriales de Leaflet: se reemplazan por stubs que exponen las props que importan.
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   TileLayer: () => null,
   Polygon: () => null,
-  CircleMarker: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  CircleMarker: ({ children, pathOptions }: { children?: React.ReactNode; pathOptions: { fillColor?: string } }) => <div data-fill={pathOptions.fillColor}>{children}</div>,
   Tooltip: ({ children }: { children: React.ReactNode }) => <span className="leaflet-tooltip">{children}</span>,
   useMapEvents: () => null,
+  useMap: () => map,
   Polyline: ({ className }: { className: string }) => <i className={className} />,
   Marker: ({ icon, children }: { icon: { options: { className: string; html: string } }; children?: React.ReactNode }) => (
     <div className={icon.options.className}><b dangerouslySetInnerHTML={{ __html: icon.options.html }} />{children}</div>
@@ -28,6 +30,15 @@ it('pedido manual: casita verde con la dirección visible', () => {
   expect(container.querySelector('.order-house')).not.toBeNull();
   expect(container.querySelector('.order-house')?.innerHTML).toContain('#16a34a');
   expect(container.querySelector('.leaflet-tooltip')?.textContent).toBe('Dante Alighieri 1320');
+});
+
+it('móvil con alerta: en rojo; "Ver en el mapa" centra en su posición', () => {
+  const live = mk(order({}), { ...movil(true), alert: true });
+  const { container, rerender } = render(<MapView live={live} />);
+  expect(container.querySelector('[data-fill="#dc2626"]')?.textContent).toBe('12');
+  expect(map.setView).not.toHaveBeenCalled();
+  rerender(<MapView live={live} focus={{ lat: 1, lon: 2 }} />);
+  expect(map.setView).toHaveBeenCalledWith([1, 2], 16);
 });
 
 it('pedido no manual: casita gris', () => {

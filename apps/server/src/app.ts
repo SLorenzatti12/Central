@@ -9,6 +9,7 @@ import { clientRoutes } from './routes/clients.js';
 import { sanctionRoutes } from './routes/sanctions.js';
 import { messageRoutes } from './routes/messages.js';
 import { shiftRoutes } from './routes/shift.js';
+import { alertRoutes } from './routes/alerts.js';
 import { driverRoutes } from './routes/driver.js';
 import { getConfig } from './repos/config.js';
 import websocket from '@fastify/websocket';
@@ -43,6 +44,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   hub.onDriverMsg(async (driverId, m) => {
     if (m.t === 'offer_reply') await dispatcher.reply(driverId, m.orderId, m.accept);
     else if (m.t === 'trip') await dispatcher.trip(driverId, m.orderId, m.step);
+    else if (m.t === 'alert') await dispatcher.alert(driverId, m.agoSec);
   });
   await app.register(websocket);
   await app.register(app.hub.routes.bind(app.hub));
@@ -55,5 +57,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(messageRoutes);
   await app.register(shiftRoutes);
   await app.register(driverRoutes);
+  await app.register(alertRoutes);
   return app;
 }

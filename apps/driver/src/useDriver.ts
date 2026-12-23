@@ -6,7 +6,7 @@ import { api } from './api';
 import { Conn } from './conn';
 import { shouldSendFix } from './rules';
 import { serverUrl } from './serverUrl';
-import { clearSession, type Session } from './session';
+import { clearSession, loadAlertAt, saveAlertAt, type Session } from './session';
 import { INITIAL, reduce, type DriverState } from './state';
 
 export const base = serverUrl(Constants.expoConfig?.hostUri, process.env.EXPO_PUBLIC_SERVER_URL);
@@ -68,6 +68,25 @@ export function useDriver(session: Session, onLogout: () => void) {
     return () => { cancelled = true; sub?.remove(); if (timer) clearInterval(timer); };
   }, []);
 
+  // Alarma silenciosa: se reintenta hasta que la central la confirma. Repetirla no crea otra.
+  useEffect(() => { loadAlertAt().then((at) => { if (at) dispatch({ t: 'alert', at }); }, () => {}); }, []);
+  useEffect(() => { if (s.alert) void saveAlertAt(null).catch(() => {}); }, [s.alert]);
+  useEffect(() => {
+    const at = s.alertAt;
+    if (at === null) return;
+    const push = () => conn.current?.send({ t: 'alert', agoSec: Math.min(86_400, Math.max(0, (Date.now() - at) / 1000)) });
+    push();
+    const t = setInterval(push, 5000);
+    return () => clearInterval(t);
+  }, [s.alertAt, s.conn]);
+
+  const raiseAlert = useCallback(() => {
+    if (live.current.s.alert || live.current.s.alertAt !== null) return;
+    const at = Date.now();
+    dispatch({ t: 'alert', at });
+    void saveAlertAt(at).catch(() => {});
+  }, []);
+
   const send = useCallback((m: DriverMsg): boolean => {
     const ok = conn.current?.send(m) ?? false;
     if (ok) dispatch({ t: 'sent' });
@@ -87,5 +106,5 @@ export function useDriver(session: Session, onLogout: () => void) {
     onLogout();
   }, [session.token, onLogout]);
 
-  return { s, dispatch, send, clearNote, setFree, logout, fix, gpsError, base, token: session.token };
+  return { s, dispatch, send, clearNote, setFree, raiseAlert, logout, fix, gpsError, base, token: session.token };
 }

@@ -14,7 +14,7 @@ const mkOrder = (p: Partial<Order> = {}): Order => ({
 });
 const mkMovil = (id: string, p: Partial<Movil> = {}): Movil => ({
   driverId: id, vehicleId: 'v' + id, driverAttrs: [], vehicleAttrs: [],
-  state: 'free', connected: true, lastFix: { at: now, pos }, pendingOfferOrderId: null, ...p,
+  state: 'free', connected: true, lastFix: { at: now, pos }, pendingOfferOrderId: null, alert: false, ...p,
 });
 const q = (...ids: string[]) => ids.map((driverId) => ({ driverId, since: now }));
 const run = (o: Partial<Parameters<typeof decideDispatch>[0]>) =>

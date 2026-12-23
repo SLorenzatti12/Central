@@ -23,6 +23,10 @@ describe('parseDriverMsg', () => {
     expect(parseDriverMsg('{"t":"offer_reply","orderId":"","accept":true}')).toBeNull();
     expect(parseDriverMsg('{"t":"offer_reply","orderId":"o1","accept":"yes"}')).toBeNull();
   });
+  it('parses alert', () => {
+    expect(parseDriverMsg('{"t":"alert","agoSec":12.5}')).toEqual({ t: 'alert', agoSec: 12.5 });
+    for (const bad of ['-1', '86401', '"1"', 'null']) expect(parseDriverMsg(`{"t":"alert","agoSec":${bad}}`)).toBeNull();
+  });
   it('parses state and trip', () => {
     expect(parseDriverMsg('{"t":"state","state":"busy"}')).toEqual({ t: 'state', state: 'busy' });
     expect(parseDriverMsg('{"t":"state","state":"x"}')).toBeNull();

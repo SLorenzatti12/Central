@@ -14,7 +14,7 @@ const mkOrder = (p: Partial<Order> = {}): Order => ({
 });
 const mkMovil = (p: Partial<Movil> = {}): Movil => ({
   driverId: 'd1', vehicleId: 'v1', driverAttrs: [], vehicleAttrs: [],
-  state: 'free', connected: true, lastFix: { at: now, pos }, pendingOfferOrderId: null, ...p,
+  state: 'free', connected: true, lastFix: { at: now, pos }, pendingOfferOrderId: null, alert: false, ...p,
 });
 const ago = (s: number) => new Date(now.getTime() - s * 1000);
 
@@ -68,6 +68,7 @@ describe('exclusion', () => {
     const s: Sanction = { id: 's', driverId: 'd1', from: ago(10), until: new Date(now.getTime() + 10_000), kind: 'manual', reason: 'x', createdBy: 'op', liftedAt: null };
     expect(exclusion(mkOrder(), mkMovil(), [], now, cfg)).toBeNull();
     expect(exclusion(o, mkMovil({ state: 'busy' }), [], now, cfg)).toBe('busy');
+    expect(exclusion(mkOrder(), mkMovil({ alert: true }), [], now, cfg)).toBe('alert');
     expect(exclusion(o, mkMovil({ connected: false }), [], now, cfg)).toBe('disconnected');
     expect(exclusion(o, mkMovil({ lastFix: { at: ago(60), pos } }), [], now, cfg)).toBe('no_signal');
     expect(exclusion(o, mkMovil({ lastFix: { at: ago(60), pos } }), [], now, cfg, { ignoreSignal: true })).toBe('filters');

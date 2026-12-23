@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, Offline, login, session } from './api';
 import { Admin, type PickRequest } from './Admin';
 import type { LatLon } from '@central/core';
+import { Alerts } from './Alerts';
 import { Finished } from './Finished';
 import { MapOnly } from './MapOnly';
 import { MapView } from './MapView';
@@ -59,6 +60,7 @@ function Console() {
   const [point, setPoint] = useState<LatLon | null>(null); // punto elegido en el formulario (mapa, búsqueda o dirección anterior)
   const [dropoff, setDropoff] = useState<LatLon | null>(null);
   const [tab, setTab] = useState<'ops' | 'admin'>('ops');
+  const [focus, setFocus] = useState<LatLon | null>(null); // objeto nuevo en cada clic: vuelve a centrar aunque sea el mismo punto
   const [mapPick, setMapPick] = useState<((p: LatLon) => boolean) | null>(null);
   const go = (t: 'ops' | 'admin') => { setTab(t); setPick(null); setPicking(false); setMapPick(null); };
   const requestMapPick: PickRequest = (h) => setMapPick(() => h);
@@ -67,9 +69,10 @@ function Console() {
       {status !== 'online' && (
         <div className={`banner ${status}`} role="status">{status === 'offline' ? 'Sin conexión — reconectando…' : 'Conectando…'}</div>
       )}
+      <Alerts live={live} now={now} onFocus={(p) => setFocus({ ...p })} />
       <h1>Central</h1>
       <main>
-        <div className="map"><button type="button" className="open-map" onClick={() => window.open('/?mapa', 'central-mapa')}>Abrir mapa en otra ventana</button><MapView live={live} pick={tab === 'ops' ? point : null} dropoff={tab === 'ops' ? dropoff : null} onPick={mapPick ? (p) => { if (!mapPick(p)) setMapPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
+        <div className="map"><button type="button" className="open-map" onClick={() => window.open('/?mapa', 'central-mapa')}>Abrir mapa en otra ventana</button><MapView live={live} focus={focus} pick={tab === 'ops' ? point : null} dropoff={tab === 'ops' ? dropoff : null} onPick={mapPick ? (p) => { if (!mapPick(p)) setMapPick(null); } : picking ? (p) => { setPick(p); setPicking(false); } : undefined} /></div>
         <aside className="panels">
           {session()?.role === 'admin' && (
             <nav>

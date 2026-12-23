@@ -13,7 +13,7 @@ class FakeWS {
   close() {}
 }
 const last = () => FakeWS.all[FakeWS.all.length - 1];
-const snapshot = { t: 'snapshot', moviles: [], orders: [], queue: [], sanctions: [] };
+const snapshot = { t: 'snapshot', moviles: [], orders: [], queue: [], sanctions: [], alerts: [] };
 
 beforeEach(() => {
   FakeWS.all = [];
