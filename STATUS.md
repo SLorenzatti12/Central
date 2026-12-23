@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (rediseño de la consola)
+Actualizado: 2026-12-23 (se cobra lo que marca la tickera)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -57,7 +57,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 ## Hecho — Privacidad, importe final, alarma y rediseño (PR #11 a #14, mergeados a `main` el 2026-12-23)
 - **Logs sin datos personales** (#11). El registro del servidor guarda sólo la ruta, sin tokens, teléfonos ni direcciones.
 - **Destino e importe final** (#12). Diseño: `docs/superpowers/specs/2026-12-23-importe-final-design.md`. Migración 007.
-  - El chofer ve destino e importe estimado recién al aceptar; al finalizar, el importe por el recorrido real con GPS.
+  - El chofer ve destino e importe estimado recién al aceptar; al finalizar, un importe por GPS (reemplazado: ver tickera en Decisiones).
 - **Alarma silenciosa** (#13). Diseño: `docs/superpowers/specs/2026-12-23-alarma-silenciosa-design.md`. Migración 008.
   - Chofer: punto arriba a la derecha, 2 s apretado. Central: cartel rojo sin sonido, "Atendida" y cierre con nota.
 - **Rediseño de la consola** (#14). Diseño: `docs/superpowers/specs/2026-12-23-consola-rediseno-design.md`.
@@ -68,7 +68,8 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 
 ## Decisiones vigentes
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
-- Importe: al cargar es un estimado; el que vale es el final, que calcula el sistema con el GPS; los cortes se completan por calle (usuario, 2026-12-23).
+- Importe: por ley, cada auto lleva una tickera con odómetro y **se cobra lo que ella marca** (usuario, 2026-12-23). El nuestro es un estimado, para contestar cuánto saldría un viaje.
+  - Al finalizar, el chofer ve "Cobrá lo que marca la tickera". El cálculo por GPS queda sólo en Finalizados, como "Según GPS".
 - Consola: jornadas de 8 h o más; colores de poco brillo, nada que titile sin parar y sin pitidos (usuario, 2026-12-23). El despacho manual avisa sólo a la vista.
 - Alarma silenciosa: sin sirena en la central, alcanza con el cartel rojo (usuario, 2026-12-23).
 - "Operador" muestra el usuario del operador, porque los operadores no tienen campo nombre. Se copia al crear el pedido.
@@ -80,7 +81,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
-- GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s. La alarma silenciosa y el importe final también dependen de esto.
+- GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s. La alarma silenciosa y el "Según GPS" también dependen de esto.
 - La prioridad no cambia a quién se le ofrece el viaje. Si tiene que ganar móviles, es un cambio aparte en el despacho.
 - La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
@@ -91,7 +92,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - la prioridad no cambia a qué móvil se ofrece;
   - la cantidad se resuelve como N pedidos;
   - sin conexión, el cambio de la nota no se guarda.
-- **Importe final:** ¿sirve la vista "Finalizados" en la consola?
+- **Tickera:** ¿el chofer carga al finalizar el importe que marcó, para que quede en la central?
 
 ## Próximo paso
-Probar en el iPhone: punto de alarma, importe al finalizar, oferta de 15 s y radio con micrófono real.
+Probar en el iPhone: punto de alarma, cartel al finalizar, oferta de 15 s y radio con micrófono real.

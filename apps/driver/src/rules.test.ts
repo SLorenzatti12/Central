@@ -49,15 +49,9 @@ describe('fareLabel', () => {
 });
 
 describe('finalLabel', () => {
-  it('cobra el final, no el estimado', () => {
-    expect(finalLabel({ fare: 6270, finalFare: 7370, prepaid: false })).toBe('$ 7.370');
-  });
-  it('prepago no se cobra', () => {
-    expect(finalLabel({ fare: 6270, finalFare: 7370, prepaid: true })).toBe('Ya está pago: no cobrar');
-  });
-  it('sin final usa el estimado; sin nada, manda a la central', () => {
-    expect(finalLabel({ fare: 6270, finalFare: null, prepaid: false })).toBe('Importe estimado: $ 6.270');
-    expect(finalLabel({ fare: null, finalFare: null, prepaid: false })).toBe('Importe sin calcular: consultá a la central');
+  it('manda a la tickera, que por ley es la que vale; prepago no se cobra', () => {
+    expect(finalLabel({ prepaid: false })).toBe('Cobrá lo que marca la tickera');
+    expect(finalLabel({ prepaid: true })).toBe('Ya está pago: no cobrar');
   });
 });
 

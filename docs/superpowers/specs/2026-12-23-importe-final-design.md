@@ -1,5 +1,10 @@
 # Importe final por recorrido real
 
+> **Cambio del usuario, 2026-12-23:** por ley, cada auto lleva una tickera con odómetro y tarifa cargada, y **se cobra lo que ella marca**. El importe por GPS de este documento ya no es el que vale:
+> - al finalizar, el chofer ve "Cobrá lo que marca la tickera" (o "Ya está pago: no cobrar"), sin ningún número nuestro;
+> - el cálculo por GPS no se le envía; queda en la consola, en Finalizados, como "Según GPS", de referencia;
+> - el estimado al cargar sigue igual: sirve para contestar cuánto saldría un viaje.
+
 Aprobado por el usuario el 2026-12-23: "Lo calcula el sistema con el recorrido real por GPS, y el chofer lo ve al finalizar […] Si el GPS se corta, ese tramo se completa por calle."
 
 ## Qué hace

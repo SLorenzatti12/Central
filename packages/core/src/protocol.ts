@@ -10,7 +10,7 @@ export type DriverMsg =
   | { t: 'alert'; agoSec: number }; // hace cuánto se apretó: no depende del reloj del teléfono
 
 /** Lo que el chofer ve recién al aceptar; la oferta no lo lleva, para que no rechace por destino o importe. */
-export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'finalFare' | 'prepaid'>;
+export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'prepaid'>;
 
 // servidor → chofer
 export type ToDriver =

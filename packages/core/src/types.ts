@@ -10,7 +10,7 @@ export interface Order {
   channel: Channel; phone: string | null; scheduledAt: Date | null;
   driverId: string | null; offerDeadline: Date | null; everManual: boolean;
   distanceM: number | null; startedAt: Date | null; createdByName: string | null; priority: boolean;
-  destination: string | null; dropoff: LatLon | null; fare: number | null; finalFare: number | null; // pesos: fare es el estimado al crear; finalFare, por el recorrido real
+  destination: string | null; dropoff: LatLon | null; fare: number | null; finalFare: number | null; // pesos: fare es el estimado al crear; finalFare, el cálculo por GPS, sólo de referencia: se cobra lo que marca la tickera del auto
   createdAt: Date; finishedAt: Date | null; cancelReason: string | null; cancelledAt: Date | null;
 }
 

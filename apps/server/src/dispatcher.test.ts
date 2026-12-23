@@ -173,7 +173,7 @@ describe('dispatcher', () => {
 
   it('destino e importe van recién al aceptar, no en la oferta', async () => {
     movil('d1', { lat: 0.5, lon: 5 });
-    const dest = { destination: 'Terminal', dropoff: { lat: 2, lon: 5 }, fare: 6270, finalFare: null, prepaid: true };
+    const dest = { destination: 'Terminal', dropoff: { lat: 2, lon: 5 }, fare: 6270, prepaid: true };
     const o = await order(dest);
     await d.dispatch(o.id);
     for (const k of Object.keys(dest)) expect(offersTo('d1')[0]).not.toHaveProperty(k);
@@ -311,7 +311,7 @@ describe('dispatcher', () => {
     await d.trip('d1', o.id, 'finish');
     expect(await status(o.id)).toBe('finished');
     expect(app.fleet.get('d1')!.state).toBe('free');
-    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished', destination: null, dropoff: null, fare: null, finalFare: null, prepaid: false }]);
+    expect(toDrv).toContainEqual(['d1', { t: 'trip_state', orderId: o.id, status: 'finished', destination: null, dropoff: null, fare: null, prepaid: false }]);
   });
 
   describe('importe final', () => {
@@ -328,10 +328,11 @@ describe('dispatcher', () => {
     };
     const street = (m: number): EtaProvider['etas'] => async from => ({ etaSec: new Map(), distM: new Map(from.map(f => [f.id, m])), degraded: false });
 
-    it('sale del recorrido, no del estimado, y le llega al chofer', async () => {
+    it('sale del recorrido, no del estimado, y al chofer no le llega: cobra lo que marca la tickera', async () => {
       const o = await finish([[1, 0], [11, 110], [21, 230], [31, 350.5]]); // 3 cuadras y media: 2200 + 3,7 × 1100
       expect(o).toMatchObject({ status: 'finished', fare: 9999, finalFare: 6270 });
-      expect(toDrv.at(-1)![1]).toMatchObject({ t: 'trip_state', status: 'finished', finalFare: 6270 });
+      expect(toDrv.at(-1)![1]).toMatchObject({ t: 'trip_state', status: 'finished' });
+      expect(toDrv.at(-1)![1]).not.toHaveProperty('finalFare');
     });
     it('tres cuadras justas no pagan una cuadra empezada por un error de centímetros', async () => {
       expect((await finish([[1, 0], [11, 99.99], [21, 199.99], [31, 299.99]])).finalFare).toBe(2200 + 3 * 1100);

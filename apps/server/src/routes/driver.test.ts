@@ -48,7 +48,7 @@ describe('GET /driver/me', () => {
     expect(r.json().trip).toEqual({
       orderId: 'o1', status: 'en_route', address: 'Mitre 100', pickup: { lat: -31.43, lon: -62.08 },
       observation: 'timbre', payment: 'cash', scheduledAt: null,
-      destination: 'Terminal', dropoff: { lat: -31.44, lon: -62.09 }, fare: 6270, finalFare: null, prepaid: false,
+      destination: 'Terminal', dropoff: { lat: -31.44, lon: -62.09 }, fare: 6270, prepaid: false,
     });
   });
 
