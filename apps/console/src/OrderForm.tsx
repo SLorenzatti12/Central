@@ -221,7 +221,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint, o
         </div>
         <div className={dropoff ? 'stop to set' : 'stop to'} onBlur={leave(() => setDestResults(null))}>
           <div className="field-box">
-            <label className="field"><span>Destino</span><input value={d.dest} maxLength={300} onChange={(e) => { set({ dest: e.target.value, destChosen: null }); setDestResults(null); }} onKeyDown={enter(!dropoff && !!d.dest.trim(), searchDest)} /></label>
+            <label className="field"><span>Destino (si lo dice)</span><input value={d.dest} maxLength={300} onChange={(e) => { set({ dest: e.target.value, destChosen: null }); setDestResults(null); }} onKeyDown={enter(!dropoff && !!d.dest.trim(), searchDest)} /></label>
             {(d.dest || dropoff) && <button type="button" className="clear" aria-label="Quitar destino" title="Quitar destino" onClick={(e) => { focusField(e); set({ dest: '', destChosen: null, destMarked: null }); setDestResults(null); }}><Icon name="close" /></button>}
           </div>
           <button type="button" className="tool" aria-label="Buscar destino" title="Buscar el destino" onClick={searchDest} disabled={!d.dest.trim()}><Icon name="search" /><span>Buscar</span></button>

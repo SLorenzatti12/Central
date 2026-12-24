@@ -26,6 +26,7 @@ export type Action =
   | { t: 'sent' }
   | { t: 'history'; messages: MessageView[] }
   | { t: 'clearNote' }
+  | { t: 'back' }
   | { t: 'clearDone' }
   | { t: 'alert'; at: number };
 
@@ -91,6 +92,8 @@ export function reduce(s: DriverState, a: Action): DriverState {
     }
     case 'clearNote':
       return { ...s, note: null };
+    case 'back':
+      return { ...s, note: 'Saliste de la app: la central no te veía' };
     case 'alert':
       return s.alert || s.alertAt !== null ? s : { ...s, alertAt: a.at };
     case 'clearDone':

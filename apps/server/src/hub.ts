@@ -92,6 +92,7 @@ export class Hub {
         .catch(e => this.app.log.error(e, 'no se pudo guardar el fix'));
     }
     else if (m.t === 'state') this.pushMovil(driverId, this.fleet.setState(driverId, m.state, now));
+    else if (m.t === 'away') { this.fleet.setAway(driverId); this.pushMovil(driverId); }
     if (this.handler) await this.handler(driverId, m);
   }
 

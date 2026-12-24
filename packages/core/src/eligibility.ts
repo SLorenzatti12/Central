@@ -2,7 +2,7 @@ import { isSanctioned } from './sanctions.js';
 import type { DispatchConfig, Filter, Movil, Order, Sanction } from './types.js';
 
 export function hasSignal(m: Movil, now: Date, cfg: DispatchConfig): boolean {
-  return m.connected && m.lastFix !== null && now.getTime() - m.lastFix.at.getTime() <= cfg.signalLostAfterSec * 1000;
+  return m.connected && !m.away && m.lastFix !== null && now.getTime() - m.lastFix.at.getTime() <= cfg.signalLostAfterSec * 1000;
 }
 
 export function matchesFilters(m: Movil, filters: Filter[]): boolean {

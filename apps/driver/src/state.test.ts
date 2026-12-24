@@ -103,6 +103,10 @@ describe('reduce', () => {
     expect(reduce({ ...INITIAL, note: 'x' }, { t: 'clearNote' }).note).toBeNull();
   });
 
+  it('al volver a la app avisa que la central no lo veía', () => {
+    expect(reduce(INITIAL, { t: 'back' }).note).toBe('Saliste de la app: la central no te veía');
+  });
+
   it('conn online descarta la oferta (pudo cerrarse sin conexión); offline la conserva', () => {
     const s = srv(INITIAL, offer);
     expect(reduce(s, { t: 'conn', conn: 'online' }).offer).toBeNull();

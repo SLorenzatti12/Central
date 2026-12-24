@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (prueba en el iPhone OK; botón de alarma y modo oscuro)
+Actualizado: 2026-12-24 (aviso al salir de la app, probado en el iPhone)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -23,7 +23,6 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - Prioridad: `orders.priority`; el pedido va primero en la tabla con la marca "PRIORIDAD".
   - Cantidad de móviles: de 1 a 5, se cargan N pedidos.
   - Diseño: `docs/superpowers/specs/2026-12-22-paridad-grupo2-carga-pedido-design.md`. Decisiones confirmadas por el usuario el 2026-12-23.
-  - También quedaron andando `corepack pnpm test` desde la raíz y el `dev` del servidor con `.env` (necesita Node >= 22.9).
 - **Estética de la consola.** Mergeada en el PR #5 (`32961cb`). Es sólo CSS: paleta asfalto `#22303c` con ámbar `#e8a317`, encabezados fijos, formulario en columnas y login nuevo. Los colores de estado no cambiaron.
 - **"Sin candidatos" explicado.** Mergeado en el PR #6 (`534914d`).
   - La consola dice por qué no hay candidatos, por ejemplo "2 ocupados, 4 no cumplen los filtros (…)" o "no hay móviles conectados".
@@ -40,7 +39,6 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Verificado 2026-12-22:
   - console 134 tests, typecheck OK; revisiones por tarea y revisión final con un arreglo, todo aprobado;
   - en el navegador con el simulador: la llamada aparece y suena, y "Hablar" le llega al móvil; la ventana chica (1024 px) se ve bien.
-- No verificado: "Activar sonido" en un navegador real (Chromium automático no bloquea el sonido), ni la grabación con micrófono real.
 - Estado: mergeado a `main` (PR #8).
 
 ## Hecho — Grupo 4, parte 1: destino e importe
@@ -67,12 +65,17 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Verificado 2026-12-23: core 72, driver 63, console 162, server 161 (1 salteado), simulator 11, typecheck OK; consola en el navegador de 960 a 1920 px; la app empaqueta para iOS.
 - Probado por el usuario en el iPhone el 2026-12-23: oferta de 15 s, tickera, alarma y radio con micrófono. Todo OK.
 
-## En curso — sólo local, sin subir
-- `SLorenzatti12/boton-alarma`: el punto de alarma pasa a ser un botón grande con ⚠️, al lado de LIBRE y en el mismo lugar en todas las pantallas (pedido del usuario tras la prueba). Falta verlo en el iPhone.
-- `SLorenzatti12/modo-oscuro` (sobre la anterior): botón en la barra de la consola; se recuerda por computadora y el mapa aparte cambia junto.
-- Verificado 2026-12-23: driver 63, console 163, typecheck OK; modo oscuro en el navegador a 1440 px, textos con contraste de 4,5 o más.
+## Hecho — Botón de alarma y modo oscuro (PR #18 y #19, mergeados a `main` el 2026-12-23)
+- **Alarma** (#18): botón grande con ⚠️, al lado de LIBRE y en el mismo lugar en todas las pantallas. **Modo oscuro** (#19): se recuerda por computadora y el mapa aparte cambia junto.
+- Botón nuevo probado por el usuario en el iPhone: OK. No verificado: en oscuro, el cartel rojo de alarma.
+
+## Hecho — Aviso al salir de la app (PR #20)
+- Al salir de la app, el móvil queda "sin señal" en el acto y no recibe ofertas; al volver se reconecta y lo avisa. Etiqueta "Destino (si lo dice)". Diseño: `docs/superpowers/specs/2026-12-23-salir-de-la-app-design.md`.
+- Verificado 2026-12-23: core 73, driver 65, console 163, server 162 (1 salteado), simulator 11, typecheck OK. Probado por el usuario en el iPhone: OK.
 
 ## Decisiones vigentes
+- GPS en segundo plano: postergado (usuario, 2026-12-23). Alcanza con la pantalla prendida mientras la app está a la vista; al salir se pierde la señal, igual que hoy.
+- Destino: opcional, muchas veces el pasajero se lo dice sólo al chofer. No se le pide al chofer que lo cargue (usuario, 2026-12-23).
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
 - Carga de pedido (usuario, 2026-12-23): la nota fija se suma a la observación; la prioridad no cambia a qué móvil se ofrece; pedir N móviles crea N pedidos; sin conexión, el cambio de la nota no se guarda.
 - Importe: por ley, cada auto lleva una tickera con odómetro y **se cobra lo que ella marca** (usuario, 2026-12-23). El nuestro es un estimado, para contestar cuánto saldría un viaje.
@@ -88,9 +91,9 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
-- GPS en segundo plano en la app de choferes. Hoy iOS congela la app y el móvil aparece "sin señal" a los 45 s. La alarma silenciosa y el "Según GPS" también dependen de esto.
+- Fuera de la app no hay señal, ni alarma silenciosa, ni recorrido para el "Según GPS" (ver GPS en Decisiones).
 - La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Próximo paso
-Ver en el iPhone el botón de alarma nuevo. Después, GPS en segundo plano en la app de choferes.
+A definir con el usuario. Los cuatro grupos de AirTrack están completos y no queda nada por probar en el iPhone.

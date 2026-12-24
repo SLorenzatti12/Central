@@ -126,6 +126,22 @@ describe('Conn', () => {
     expect(t.c.send({ t: 'offer_reply', orderId: 'o1', accept: true })).toBe(false);
   });
 
+  it('resume reconecta ya con un socket nuevo, sin esperar el reintento; tras stop o replaced no hace nada', async () => {
+    const t = setup();
+    t.c.start(); t.sockets[0]!.open(); await flush();
+    t.c.resume();
+    expect(t.sockets).toHaveLength(2);
+    t.sockets[1]!.drop(1006);
+    t.c.resume();
+    expect(t.sockets).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.sockets).toHaveLength(3); // el reintento viejo quedó cancelado
+    t.sockets[2]!.drop(4000);
+    t.c.resume();
+    t.c.stop(); t.c.resume();
+    expect(t.sockets).toHaveLength(3);
+  });
+
   it('stop cancela el reintento pendiente', async () => {
     const t = setup();
     t.c.start(); t.sockets[0]!.drop(1006);
