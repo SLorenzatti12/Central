@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-23 (aviso al salir de la app)
+Actualizado: 2026-12-24 (aviso al salir de la app, probado en el iPhone)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -67,11 +67,11 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 
 ## Hecho — Botón de alarma y modo oscuro (PR #18 y #19, mergeados a `main` el 2026-12-23)
 - **Alarma** (#18): botón grande con ⚠️, al lado de LIBRE y en el mismo lugar en todas las pantallas. **Modo oscuro** (#19): se recuerda por computadora y el mapa aparte cambia junto.
-- No verificado: el botón nuevo en el iPhone; en oscuro, el cartel rojo de alarma.
+- Botón nuevo probado por el usuario en el iPhone: OK. No verificado: en oscuro, el cartel rojo de alarma.
 
-## En curso — sólo local, sin subir
-- `SLorenzatti12/aviso-al-salir`: al salir de la app, el móvil queda "sin señal" en el acto y no recibe ofertas; al volver se reconecta y lo avisa. Etiqueta "Destino (si lo dice)". Diseño: `docs/superpowers/specs/2026-12-23-salir-de-la-app-design.md`.
-- Verificado 2026-12-23: core 73, driver 65, console 163, server 162 (1 salteado), simulator 11, typecheck OK. No verificado: en el iPhone.
+## Hecho — Aviso al salir de la app (PR #20)
+- Al salir de la app, el móvil queda "sin señal" en el acto y no recibe ofertas; al volver se reconecta y lo avisa. Etiqueta "Destino (si lo dice)". Diseño: `docs/superpowers/specs/2026-12-23-salir-de-la-app-design.md`.
+- Verificado 2026-12-23: core 73, driver 65, console 163, server 162 (1 salteado), simulator 11, typecheck OK. Probado por el usuario en el iPhone: OK.
 
 ## Decisiones vigentes
 - GPS en segundo plano: postergado (usuario, 2026-12-23). Alcanza con la pantalla prendida mientras la app está a la vista; al salir se pierde la señal, igual que hoy.
@@ -96,4 +96,4 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Próximo paso
-Ver en el iPhone el botón de alarma y el aviso al salir de la app.
+A definir con el usuario. Los cuatro grupos de AirTrack están completos y no queda nada por probar en el iPhone.
