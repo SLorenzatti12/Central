@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-25 (diseño de resistencia a fallas, a aprobar)
+Actualizado: 2026-12-25 (resistencia a fallas lista en su rama, sin subir)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -32,14 +32,9 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
   - Pruebas en el navegador: carga de pedido, estética a 1440 y 1024 px, y "sin candidatos" con el simulador.
   - Sobre `main` después de los merges: core 57, server 139, console 105, driver 57, simulator 11. Typecheck OK.
 
-## Hecho — Grupo 3: panel de radio
-- Diseño aprobado: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Plan: `docs/superpowers/plans/2026-12-22-paridad-grupo3-radio.md`.
-- Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
-- Hecho, sólo en la consola: último móvil en grande y las últimas 10 llamadas; el audio entrante suena solo y en cola, salvo mientras la operadora graba; botón "Hablar" de mantener apretado.
-- Verificado 2026-12-22:
-  - console 134 tests, typecheck OK; revisiones por tarea y revisión final con un arreglo, todo aprobado;
-  - en el navegador con el simulador: la llamada aparece y suena, y "Hablar" le llega al móvil; la ventana chica (1024 px) se ve bien.
-- Estado: mergeado a `main` (PR #8).
+## Hecho — Grupo 3: panel de radio (PR #8, mergeado a `main`)
+- Diseño: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
+- Último móvil en grande y las últimas 10 llamadas; el audio entrante suena solo y en cola, salvo mientras la operadora graba.
 
 ## Hecho — Grupo 4, parte 1: destino e importe
 - Diseño: `docs/superpowers/specs/2026-12-23-paridad-grupo4-tarifa-design.md`. La fórmula es del usuario; el resto lo decidí yo y tiene puntos **[a confirmar]**.
@@ -73,7 +68,14 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - Al salir de la app, el móvil queda "sin señal" en el acto y no recibe ofertas; al volver se reconecta y lo avisa. Etiqueta "Destino (si lo dice)". Diseño: `docs/superpowers/specs/2026-12-23-salir-de-la-app-design.md`.
 - Verificado 2026-12-23: core 73, driver 65, console 163, server 162 (1 salteado), simulator 11, typecheck OK. Probado por el usuario en el iPhone: OK.
 
+## Hecho en la rama `SLorenzatti12/aguantar-fallas` (local, sin PR) — Aguantar fallas
+- Diseño aprobado: `docs/superpowers/specs/2026-12-25-aguantar-fallas-design.md`. Migración 010 (fila guardada).
+- El servidor se recupera solo si la base se corta o se cuelga; la fila y los viajes sobreviven a un reinicio; la consola avisa el corte y manda sola los pedidos guardados; la app y la consola detectan una conexión muerta en 25 s.
+- Verificado 2026-12-25: core 73, driver 68, console 172, server 178 (1 salteado), simulator 15, typecheck OK. Ensayo "noche de fallas" (`apps/simulator/src/faults.test.ts`): cinco fallas en hora pico, 10 corridas seguidas bien. En el navegador: servidor muerto, base apagada y dos pedidos cargados durante el corte, que llegaron una sola vez.
+- No verificado: iPhone (cortar el WiFi con un viaje en curso; que el teléfono confirme la oferta).
+
 ## Decisiones vigentes
+- Una oferta vencida cuenta como rechazo sólo si le llegó al teléfono (usuario, 2026-12-25).
 - GPS en segundo plano: postergado (usuario, 2026-12-23). Alcanza con la pantalla prendida mientras la app está a la vista; al salir se pierde la señal, igual que hoy.
 - Destino: opcional, muchas veces el pasajero se lo dice sólo al chofer. No se le pide al chofer que lo cargue (usuario, 2026-12-23).
 - Zonas: no se hacen. Sólo servían para saber a dónde va el viaje, y eso lo da el destino (usuario, 2026-12-23). Con esto el Grupo 4 queda completo.
@@ -91,9 +93,11 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El usuario trabaja solo en el repo: el PR y el merge los hago yo, confirmando antes.
 
 ## Pendientes antes de producción
+- Copias de seguridad y arranque automático del servidor: dependen de dónde se instale (en la central o en internet), a decidir por el usuario.
+- La subida de audios desde la app no tiene límite de tiempo (el diseño pedía 30 s).
 - Fuera de la app no hay señal, ni alarma silenciosa, ni recorrido para el "Según GPS" (ver GPS en Decisiones).
 - La corrida completa de tests puede tener timeouts en la consola si la máquina está cargada (servidor, simulador y Vite andando). Sola pasa.
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Próximo paso
-Que el usuario apruebe el diseño para aguantar fallas: `docs/superpowers/specs/2026-12-25-aguantar-fallas-design.md` (rama `SLorenzatti12/aguantar-fallas`, sólo local). Un ensayo confirmó cuatro problemas: doble viaje al reconectar, fila borrada al reiniciar, rechazos injustos y pedidos sin guardar con la base caída. Después sigue la seguridad de los accesos.
+Que el usuario autorice subir y mergear la rama, y la pruebe en el iPhone. Después sigue la seguridad de los accesos: límite de intentos, vencimiento de sesión y el mismo chofer en dos teléfonos.

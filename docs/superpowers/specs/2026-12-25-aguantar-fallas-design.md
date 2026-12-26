@@ -1,6 +1,6 @@
 # Que el sistema aguante fallas — diseño
 
-Fecha: 2026-12-25. Estado: **a aprobar por el usuario**.
+Fecha: 2026-12-25. Estado: **aprobado por el usuario (2026-12-25)**.
 
 ## Para qué
 AirTrack se cambia porque falla seguido. Este trabajo busca que, ante un corte de internet, del servidor, de la base o de las rutas:
