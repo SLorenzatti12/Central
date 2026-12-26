@@ -71,4 +71,31 @@ describe('useLive', () => {
     act(() => void vi.advanceTimersByTime(1000));
     expect(FakeWS.all).toHaveLength(4);
   });
+
+  it('25 s sin recibir nada: da la conexión por muerta aunque el navegador no avise; una señal de vida lo evita', () => {
+    const { result } = renderHook(() => useLive());
+    act(() => last().onmessage!({ data: JSON.stringify(snapshot) }));
+    expect(result.current.since).toBeNull();
+    act(() => void vi.advanceTimersByTime(20_000));
+    const heard = Date.now();
+    act(() => last().onmessage!({ data: '{"t":"ping"}' }));
+    act(() => void vi.advanceTimersByTime(24_999));
+    expect(result.current.status).toBe('online');
+    act(() => void vi.advanceTimersByTime(1));
+    expect(result.current.status).toBe('offline');
+    expect(result.current.since).toBe(heard); // desde la última vez que se supo algo, no desde que se notó
+    const dead = last();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(FakeWS.all).toHaveLength(2);
+    act(() => dead.onclose?.({ code: 1006 })); // el aviso tardío del socket viejo no molesta al nuevo
+    act(() => last().onmessage!({ data: JSON.stringify(snapshot) }));
+    expect(result.current.status).toBe('online');
+    expect(result.current.since).toBeNull();
+  });
+
+  it('un intento que nunca llega a abrir también vence', () => {
+    renderHook(() => useLive());
+    act(() => void vi.advanceTimersByTime(26_000));
+    expect(FakeWS.all).toHaveLength(2);
+  });
 });

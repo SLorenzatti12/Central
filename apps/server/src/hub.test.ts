@@ -203,6 +203,37 @@ describe('hub', () => {
     } finally { await app.close(); app = old; }
   });
 
+  const base = { status: 'pending', address: 'Calle 1', pickup: { lat: 0.5, lon: 0.5 }, observation: null, filters: [], payment: 'cash', prepaid: false, channel: 'phone', phone: null, scheduledAt: null,
+    driverId: null, offerDeadline: null, everManual: false, distanceM: null, startedAt: null, createdByName: null, priority: false, destination: null, dropoff: null, fare: null, finalFare: null, meterFare: null, finishedAt: null, cancelReason: null, cancelledAt: null };
+
+  it('con un viaje asignado sigue ocupado aunque el teléfono diga "libre", y se le vuelve a mandar', async () => {
+    const d = await connect(drTok); await tick();
+    await insertOrder(sql, { ...base, id: 'o1', status: 'assigned', driverId: 'd1', createdAt: new Date() } as never, 'op1');
+    d.ws.send(JSON.stringify({ t: 'state', state: 'free' }));
+    expect(await d.waitFor('trip_state')).toMatchObject({ orderId: 'o1', status: 'assigned' });
+    expect(app.fleet.get('d1')?.state).toBe('busy');
+  });
+
+  it('anota la oferta que llegó al teléfono; una nueva la borra hasta que llegue', async () => {
+    const d = await connect(drTok); await tick();
+    d.ws.on('ping', x => d.ws.pong(x)); // el cliente de injectWS no contesta solo; uno real, sí
+    app.hub.toDriver('d1', { t: 'offer', orderId: 'o1' } as never);
+    await vi.waitFor(() => expect(app.hub.delivered.get('d1')).toBe('o1'));
+    d.ws.terminate(); await d.closed; await tick();
+    app.hub.toDriver('d1', { t: 'offer', orderId: 'o2' } as never); await tick();
+    expect(app.hub.delivered.has('d1')).toBe(false);
+  });
+
+  it('si falla al procesar la respuesta, corta la conexión para que el teléfono reintente y no le cuenta la oferta', async () => {
+    app.hub.onDriverMsg(async () => { throw new Error('base caída'); });
+    const d = await connect(drTok); await tick();
+    app.hub.delivered.set('d1', 'o1');
+    d.ws.send(JSON.stringify({ t: 'offer_reply', orderId: 'o1', accept: true }));
+    expect(await d.closed).toBe(1011);
+    expect(app.hub.delivered.has('d1')).toBe(false);
+    app.hub.onDriverMsg(async () => {});
+  });
+
   it('logout removes the driver, closes the socket and tells operators', async () => {
     const o = await connect(opTok); await o.waitFor('snapshot');
     const d = await connect(drTok); await tick();

@@ -12,6 +12,18 @@ const mk = () => {
 };
 
 describe('fleet', () => {
+  it('fila recuperada: cada uno vuelve a su lugar aunque reconecten al revés, y los ausentes no se ven', () => {
+    const saved: string[][] = [];
+    const f = new Fleet(() => ({ ...DEFAULT_CONFIG, centralZone: zone }), q => saved.push(q.map(e => e.driverId)));
+    f.restoreQueue(['d1', 'd2', 'd3'].map(driverId => ({ driverId, since: t })));
+    expect(f.queue()).toEqual([]);
+    for (const id of ['d3', 'd1']) { f.connect(id, 'v', { driver: [], vehicle: [] }, id); f.fix(id, inside, t); }
+    expect(f.queue().map(e => e.driverId)).toEqual(['d1', 'd3']);
+    expect(saved).toEqual([]); // nada cambió: no se guarda de nuevo
+    f.dropMissing();
+    expect(saved).toEqual([['d1', 'd3']]);
+  });
+
   it('free movil inside zone joins queue', () => {
     const f = mk();
     f.setState('d1', 'free', t); f.fix('d1', inside, t);

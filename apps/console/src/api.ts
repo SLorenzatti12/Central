@@ -18,6 +18,8 @@ export class Offline extends Error {
   }
 }
 
+const REQUEST_MS = 10_000;
+const AUDIO_MS = 30_000;
 const TOKEN = 'central.token';
 const ROLE = 'central.role';
 const USER = 'central.user';
@@ -56,7 +58,8 @@ export async function api<T>(
   }
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: payload });
+    // un servidor colgado no contesta nunca: pasado el límite es lo mismo que no tener conexión
+    res = await fetch(`/api${path}`, { method, headers, body: payload, signal: AbortSignal.timeout(init?.rawBody ? AUDIO_MS : REQUEST_MS) });
   } catch {
     throw new Offline();
   }
@@ -70,7 +73,7 @@ export async function api<T>(
 
 // <audio src> no manda el bearer: se baja con fetch y se reproduce desde un blob.
 export async function audioBlobUrl(url: string): Promise<string> {
-  const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${session()?.token}` } });
+  const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${session()?.token}` }, signal: AbortSignal.timeout(AUDIO_MS) });
   if (res.status === 401) logout();
   if (!res.ok) throw new ApiError(res.status, 'audio');
   return URL.createObjectURL(await res.blob());

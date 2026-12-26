@@ -54,6 +54,16 @@ describe('api', () => {
     await expect(api('GET', '/orders')).rejects.toBeInstanceOf(Offline);
   });
 
+  it('el servidor no contesta: a los 10 s es Offline', async () => {
+    const t = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    vi.stubGlobal('fetch', vi.fn((_u: string, i: RequestInit) => (i.signal!.aborted ? Promise.reject(i.signal!.reason) : new Promise(() => {}))));
+    await expect(api('POST', '/orders', {})).rejects.toBeInstanceOf(Offline);
+    expect(t).toHaveBeenCalledWith(10_000);
+    await expect(api('POST', '/messages/audio', undefined, { rawBody: new Blob() })).rejects.toBeInstanceOf(Offline);
+    expect(t).toHaveBeenLastCalledWith(30_000);
+    t.mockRestore();
+  });
+
   it('4xx lanza ApiError con code del body', async () => {
     vi.stubGlobal('fetch', reply(422, { error: 'outside_city' }));
     await expect(api('POST', '/orders', {})).rejects.toMatchObject({ status: 422, code: 'outside_city' });
