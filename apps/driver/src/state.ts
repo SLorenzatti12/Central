@@ -69,6 +69,8 @@ function server(s: DriverState, m: ToDriver): DriverState {
       return { ...s, sanctionedUntil: m.until };
     case 'alert':
       return { ...s, alert: m.active, alertAt: m.active ? null : s.alertAt };
+    case 'ping':
+      return s;
   }
 }
 

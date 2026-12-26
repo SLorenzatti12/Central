@@ -88,9 +88,9 @@ input, select, textarea { font: inherit; color: inherit; }
 .shift .error { color: #f3b9b5; }
 .map { flex: 0 0 50%; position: relative; }
 .panels { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
-.banner { padding: 6px 16px; color: #fff; font-weight: 600; }
+.banner { display: flex; flex-wrap: wrap; gap: 2px 24px; padding: 6px 16px; color: #fff; font-weight: 600; }
 .banner.offline { background: var(--alerta-fuerte); }
-.banner.connecting { background: #5d6b75; }
+.banner.connecting, .banner.online { background: #5d6b75; }
 .statusbar { display: flex; gap: 20px; flex: none; padding: 4px 16px; overflow: hidden; background: var(--asfalto); color: #cdd6db; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .statusbar .clock { margin-left: auto; color: #f2f4f5; font-weight: 600; }
 

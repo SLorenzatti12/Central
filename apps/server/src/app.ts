@@ -28,7 +28,8 @@ export interface AppDeps {
 const req = (r: FastifyRequest) => ({ method: r.method, route: r.routeOptions?.url ?? 'desconocida', remoteAddress: r.ip });
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ ajv: { customOptions: { coerceTypes: false } }, logger: (deps.logger || (process.env.NODE_ENV !== 'test' && !process.env.VITEST)) && { ...deps.logger, serializers: { req } } });
+  // Al cerrar no se espera a las conexiones abiertas: un reinicio por falla tiene que ser rápido.
+  const app = Fastify({ forceCloseConnections: true, ajv: { customOptions: { coerceTypes: false } }, logger: (deps.logger || (process.env.NODE_ENV !== 'test' && !process.env.VITEST)) && { ...deps.logger, serializers: { req } } });
   // El 404 de Fastify también escribe la URL entera.
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not_found' }));
   // Config en memoria: PUT /admin/config la refresca; los demás módulos leen app.getConfig() (sync).

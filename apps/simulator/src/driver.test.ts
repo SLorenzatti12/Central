@@ -13,9 +13,11 @@ class FakeWs implements WsLike {
 
 const json = (b: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => b }) as Response;
 const urls: string[] = [];
+let trip: object | null = null; // lo que contesta GET /driver/me
 const fakeFetch = (async (url: string) => {
   urls.push(String(url));
   if (String(url).includes('/auth/driver/login')) return json({ token: 'tok', vehicleId: 'v1' });
+  if (String(url).includes('/driver/me')) return json({ trip });
   if (String(url).includes('/route/v1/')) { // ruta recta hacia el destino pedido
     const [a, b] = String(url).split('/driving/')[1]!.split('?')[0]!.split(';').map(s => s.split(',').map(Number) as [number, number]);
     return json({ routes: [{ geometry: { coordinates: [a, b] } }] });
@@ -36,7 +38,7 @@ const offer = { t: 'offer', orderId: 'o1', address: 'a', pickup: { lat: -31.45, 
 const boot = async (s: ReturnType<typeof setup>) => { await s.d.start(); s.sockets[0]!.open(); await vi.advanceTimersByTimeAsync(0); return s.sockets[0]!; };
 
 describe('SimDriver', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); trip = null; });
   afterEach(() => { vi.useRealTimers(); });
 
   it('accepts offer when roll below accept', async () => {
@@ -63,7 +65,7 @@ describe('SimDriver', () => {
   it('completes trip lifecycle in order', async () => {
     const s = setup({}); const ws = await boot(s);
     ws.push(offer); await vi.advanceTimersByTimeAsync(40 * 60_000);
-    expect(ws.types()).toEqual(['offer_reply', 'trip:start_route', 'trip:pickup', 'trip:finish', 'state:free']);
+    expect(ws.types()).toEqual(['state:free', 'offer_reply', 'trip:start_route', 'trip:pickup', 'trip:finish', 'state:free']);
     s.d.stop();
   });
 
@@ -78,7 +80,7 @@ describe('SimDriver', () => {
     const s = setup({}); const ws = await boot(s);
     ws.push(offer); await vi.advanceTimersByTimeAsync(8_000);
     ws.push({ t: 'offer_closed', orderId: 'o1', reason: 'timeout' }); await vi.advanceTimersByTimeAsync(40 * 60_000);
-    expect(ws.types()).toEqual(['offer_reply', 'trip:start_route']);
+    expect(ws.types()).toEqual(['state:free', 'offer_reply', 'trip:start_route']);
     s.d.stop();
   });
 
@@ -86,7 +88,7 @@ describe('SimDriver', () => {
     const s = setup({}); const ws = await boot(s);
     ws.push(offer); await vi.advanceTimersByTimeAsync(8_000);
     ws.push({ t: 'trip_state', orderId: 'o1', status: 'cancelled', destination: null, dropoff: null, fare: null, prepaid: false }); await vi.advanceTimersByTimeAsync(40 * 60_000);
-    expect(ws.types()).toEqual(['offer_reply', 'trip:start_route']);
+    expect(ws.types()).toEqual(['state:free', 'offer_reply', 'trip:start_route']);
     s.d.stop();
   });
 
@@ -121,6 +123,37 @@ describe('SimDriver', () => {
     expect(s.sockets[0]!.closed).toBe(true);
     await vi.advanceTimersByTimeAsync(61_000);
     expect(s.sockets.length).toBeGreaterThan(1);
+    s.d.stop();
+  });
+
+  const active = (status: string) => ({ orderId: 'o1', status, pickup: { lat: -31.45, lon: -62.05 } });
+
+  it('al reconectar retoma el viaje que dice el servidor y lo termina', async () => {
+    const s = setup({}); const ws = await boot(s);
+    trip = active('assigned'); // aceptó y se cortó antes de enterarse
+    ws.close(); await vi.advanceTimersByTimeAsync(10_000);
+    const w2 = s.sockets[1]!; w2.open(); await vi.advanceTimersByTimeAsync(0);
+    trip = null;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(w2.types()).toEqual(['state:free', 'trip:start_route', 'trip:pickup', 'trip:finish', 'state:free']);
+    s.d.stop();
+  });
+
+  it('si terminó sin conexión, al volver lo termina de nuevo', async () => {
+    const s = setup({}); await boot(s);
+    trip = active('on_board');
+    s.sockets[0]!.close(); await vi.advanceTimersByTimeAsync(10_000);
+    s.sockets[1]!.open(); await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(s.sockets[1]!.types()).toEqual(['state:free', 'trip:finish', 'state:free']);
+    s.d.stop();
+  });
+
+  it('desde la primera señal de vida, 25 s de silencio son un corte; vuelve en 10 s o menos', async () => {
+    const s = setup({}); const ws = await boot(s);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.sockets).toHaveLength(1);
+    ws.push({ t: 'ping' }); await vi.advanceTimersByTimeAsync(35_000);
+    expect(s.sockets).toHaveLength(2);
     s.d.stop();
   });
 });

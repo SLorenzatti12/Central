@@ -13,6 +13,9 @@ export type DriverMsg =
 /** Lo que el chofer ve recién al aceptar; la oferta no lo lleva, para que no rechace por destino o importe. */
 export type TripInfo = Pick<Order, 'destination' | 'dropoff' | 'fare' | 'prepaid'>;
 
+/** Señal de vida cada 10 s: quien no recibe nada por 25 s da la conexión por muerta y reconecta. */
+export type Ping = { t: 'ping' };
+
 // servidor → chofer
 export type ToDriver =
   | { t: 'offer'; orderId: string; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null; deadline: string }
@@ -20,7 +23,8 @@ export type ToDriver =
   | { t: 'trip_state'; orderId: string; status: OrderStatus } & TripInfo
   | { t: 'message'; msg: MessageView }
   | { t: 'sanctioned'; until: string | null }
-  | { t: 'alert'; active: boolean }; // la central la recibió / la cerró
+  | { t: 'alert'; active: boolean } // la central la recibió / la cerró
+  | Ping;
 
 // servidor → operador
 export type ToOperator =
@@ -30,7 +34,8 @@ export type ToOperator =
   | { t: 'queue_confirm'; orderId: string; driverId: string }
   | { t: 'sanction'; sanction: Sanction } | { t: 'message'; msg: MessageView }
   | { t: 'alert'; alert: Alert }
-  | { t: 'warning'; text: string };
+  | { t: 'warning'; text: string }
+  | Ping;
 
 /** Viaje en curso del chofer, como lo devuelve GET /driver/me. */
 export interface Trip extends TripInfo { orderId: string; status: OrderStatus; address: string; pickup: LatLon; observation: string | null; payment: Payment; scheduledAt: string | null }

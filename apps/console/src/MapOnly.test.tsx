@@ -4,7 +4,7 @@ import { MapOnly } from './MapOnly';
 
 const box = vi.hoisted(() => ({ status: 'online' }));
 vi.mock('./MapView', () => ({ MapView: ({ focus }: { focus?: { lat: number } | null }) => <span>centro {focus?.lat ?? 'ninguno'}</span> }));
-vi.mock('./useLive', () => ({ useLive: () => ({ live: {}, status: box.status }) }));
+vi.mock('./useLive', () => ({ useLive: () => ({ live: {}, status: box.status, since: null }) }));
 
 it('sin conexión muestra el aviso y conectado no', () => {
   box.status = 'offline';

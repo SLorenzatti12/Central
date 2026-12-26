@@ -58,6 +58,7 @@ export class Hub {
   private confirmDelivery(ws: WebSocket | undefined, orderId: string): void {
     if (ws && ws.readyState === ws.OPEN) ws.ping(orderId);
   }
+  ping(): void { this.toAllDrivers({ t: 'ping' }); this.toOperators({ t: 'ping' }); }
   toAllDrivers(msg: ToDriver): void { for (const id of this.drivers.keys()) this.toDriver(id, msg); }
   toOperators(msg: ToOperator): void { for (const ws of this.operators) this.send(ws, msg); }
 

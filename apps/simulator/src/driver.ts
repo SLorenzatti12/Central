@@ -21,6 +21,7 @@ export interface SimDriverOpts {
   central?: LatLon; /** Reloj acelerado (tests): los plazos se dividen por `scale`. Default: tiempo real. */ clock?: SimClock; wsFactory?: (url: string) => WsLike; fetchImpl?: typeof fetch;
 }
 
+const DEAD_MS = 25_000; // igual que la app
 const FIX_MS = 10_000, SPEED_MPS = 8; // ~29 km/h
 const metersBetween = (a: LatLon, b: LatLon) => {
   const dy = (b.lat - a.lat) * 111_320, dx = (b.lon - a.lon) * 111_320 * Math.cos(a.lat * Math.PI / 180);
@@ -39,7 +40,8 @@ export class SimDriver {
   private stopped = false;
   private loitering = false;
   private offered = new Map<string, LatLon>(); // ofertas abiertas -> pickup
-  private reconnecting = false;
+  private dog: ReturnType<typeof setTimeout> | null = null;
+  private lostSignal = false; // corte simulado: sin señal un rato, no un problema del servidor
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private fixTimer: ReturnType<typeof setInterval> | null = null;
   private f: typeof fetch;
@@ -49,9 +51,10 @@ export class SimDriver {
     this.pos = randomPoint(o.rng);
   }
 
-  private after(ms: number, fn: () => void): void {
+  private after(ms: number, fn: () => void): ReturnType<typeof setTimeout> {
     const t = setTimeout(() => { this.timers.delete(t); if (!this.stopped) fn(); }, ms / (this.o.clock?.scale ?? 1));
     this.timers.add(t);
+    return t;
   }
   private get central() { return this.o.central ?? CENTER; }
 
@@ -78,22 +81,62 @@ export class SimDriver {
   private connect(): void {
     const url = `${this.o.baseUrl.replace(/^http/, 'ws')}/ws?token=${this.token}`;
     const ws = this.o.wsFactory ? this.o.wsFactory(url) : new (globalThis as unknown as { WebSocket: new (u: string) => WsLike }).WebSocket(url);
-    this.ws = ws; this.ready = false; this.reconnecting = false;
-    ws.onopen = () => { this.ready = true; this.send({ t: 'fix', ...this.pos }); };
+    this.ws = ws; this.ready = false;
+    ws.onopen = () => {
+      this.ready = true;
+      this.send({ t: 'state', state: this.mode.k === 'idle' ? 'free' : 'busy' }); this.send({ t: 'fix', ...this.pos });
+      void this.sync();
+    };
     ws.onmessage = e => {
       try {
         const m = JSON.parse(String(e.data)) as ToDriver;
+        if (this.dog || m.t === 'ping') this.watch(ws);
         if (m.t === 'offer') this.onOffer(m.orderId, m.pickup);
         else if (m.t === 'offer_closed' && m.reason !== 'accepted') { this.offered.delete(m.orderId); this.abandon(m.orderId); }
         else if (m.t === 'trip_state' && m.status === 'cancelled') this.abandon(m.orderId);
+        else if (m.t === 'trip_state' && m.status !== 'finished' && (this.mode.k === 'idle' || this.mode.orderId !== m.orderId)) void this.sync();
       } catch { /* ruido */ }
     };
-    ws.onclose = () => {
-      this.ready = false;
-      if (this.stopped || this.reconnecting || this.ws !== ws) return;
-      this.reconnecting = true; // caída inesperada o corte simulado: vuelve en 5–60 s
-      this.after(5000 + this.o.rng() * 55_000, () => this.connect());
-    };
+    ws.onclose = () => this.lost(ws);
+  }
+
+  private lost(ws: WsLike): void {
+    if (this.ws !== ws) return;
+    this.ws = null; this.ready = false;
+    if (this.dog) clearTimeout(this.dog);
+    this.dog = null;
+    if (this.stopped) return;
+    // corte simulado: 5–60 s sin señal; si lo cortó el servidor, reintenta como la app, en 10 s o menos
+    this.after(this.lostSignal ? 5000 + this.o.rng() * 55_000 : 1000 + this.o.rng() * 9000, () => this.connect());
+    this.lostSignal = false;
+  }
+
+  private watch(ws: WsLike): void {
+    if (this.dog) clearTimeout(this.dog);
+    this.dog = this.after(DEAD_MS, () => { this.lost(ws); ws.close(); });
+  }
+
+  /** Como la app al conectar: el viaje en curso es el que dice el servidor. */
+  private async sync(): Promise<void> {
+    let t: { orderId: string; status: string; pickup: LatLon } | null;
+    try {
+      const r = await this.f(`${this.o.baseUrl}/driver/me`, { headers: { authorization: `Bearer ${this.token}` } });
+      if (!r.ok) return;
+      t = ((await r.json()) as { trip: typeof t }).trip;
+    } catch { return; } // sin conexión: se repite al reconectar
+    if (this.stopped) return;
+    if (!t) { if (this.mode.k !== 'idle') this.abandon(this.mode.orderId); return; }
+    const { orderId, status, pickup } = t;
+    this.loitering = false;
+    if (status === 'on_board') { this.ride(orderId); return; }
+    if (status === 'assigned') this.send({ t: 'trip', orderId, step: 'start_route' });
+    this.mode = { k: 'toPickup', orderId };
+    await this.goTo(clamp(pickup));
+  }
+
+  private ride(orderId: string): void {
+    this.mode = { k: 'trip', orderId };
+    this.after((5 + this.o.rng() * 15) * 60_000, () => this.finish(orderId));
   }
 
   private send(m: DriverMsg): void {
@@ -148,15 +191,14 @@ export class SimDriver {
 
   private async tick(): Promise<void> {
     if (this.stopped) return;
-    if (this.ready && this.o.rng() < this.o.behavior.dropPerHour * FIX_MS / 3_600_000) { this.ws?.close(); return; }
+    if (this.ready && this.o.rng() < this.o.behavior.dropPerHour * FIX_MS / 3_600_000) { this.lostSignal = true; this.ws?.close(); return; }
     const arrived = this.loitering ? false : this.advance();
     this.send({ t: 'fix', ...this.pos });
     if (!arrived) return;
     const m = this.mode;
     if (m.k === 'toPickup') {
       this.send({ t: 'trip', orderId: m.orderId, step: 'pickup' });
-      this.mode = { k: 'trip', orderId: m.orderId };
-      this.after((5 + this.o.rng() * 15) * 60_000, () => this.finish(m.orderId));
+      this.ride(m.orderId);
       await this.goTo(randomPoint(this.o.rng));
     } else if (m.k === 'idle' && metersBetween(this.pos, this.central) < 60) {
       // En la central (60 m: OSRM ajusta el destino a la calle, a veces a ~35 m del punto): se queda quieto 3–15 min (así entra y se sostiene en la fila).

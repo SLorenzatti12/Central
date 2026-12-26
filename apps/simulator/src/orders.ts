@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { LatLon } from '@central/core';
 import { CENTER, REAL_CLOCK, randomPoint, type SimClock } from './driver.js';
 
@@ -43,7 +44,7 @@ export function startOrderGenerator(o: OrderGenOpts): () => void {
       else { pickup = randomPoint(o.rng); address = `Sim ${Math.floor(o.rng() * 3000) + 1}`; }
     }
     const body: Record<string, unknown> = {
-      address, pickup, filters: o.rng() < 0.1 ? [pick(FILTERS)] : [], payment: pick(PAYMENTS), prepaid: false,
+      id: randomUUID(), address, pickup, filters: o.rng() < 0.1 ? [pick(FILTERS)] : [], payment: pick(PAYMENTS), prepaid: false,
       channel: inPerson ? 'in_person' : pick(REMOTE_CHANNELS),
     };
     if (!inPerson) body.phone = `3564${Math.floor(100000 + o.rng() * 899999)}`;

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError, Offline } from './api';
-import { OrderForm } from './OrderForm';
+import { OrderForm, savedOrders } from './OrderForm';
 
 const apiMock = vi.hoisted(() => vi.fn());
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), api: apiMock }));
@@ -414,7 +414,7 @@ describe('OrderForm', () => {
     it('cantidad 3, falla el POST 2: no resetea y el reintento reusa los mismos ids', async () => {
       let fail = true;
       route(null, (m) => {
-        if (m === 'POST' && fail && posts().length === 2) { fail = false; throw new ApiError(500, 'http_500'); }
+        if (m === 'POST' && fail && posts().length === 2) { fail = false; throw new ApiError(422, 'outside_city'); }
         return undefined;
       });
       render(<OrderForm {...props} pick={P} />);
@@ -430,6 +430,29 @@ describe('OrderForm', () => {
       await waitFor(() => expect(posts()).toHaveLength(5));
       expect(posts().slice(2).map((c) => c[2].id)).toEqual([first[0], first[1], expect.any(String)]);
       expect(new Set(posts().map((c) => c[2].id)).size).toBe(3);
+    });
+
+    it('error del servidor: guarda el pedido solo, sin que haya que volver a cargarlo', async () => {
+      let down = true;
+      route(null, (m) => { if (m === 'POST' && down) throw new ApiError(500, 'http_500'); return undefined; });
+      const { rerender } = render(<OrderForm {...props} pick={P} />);
+      await userEvent.type(screen.getByLabelText('Calle'), 'Mitre');
+      await userEvent.click(screen.getByRole('button', { name: 'Cargar pedido' }));
+      await screen.findByText('Sin conexión: se enviará al volver');
+      expect(screen.getByLabelText('Calle')).toHaveValue('');
+      expect(savedOrders()).toBe(1);
+      down = false;
+      rerender(<OrderForm {...props} pick={P} online={false} />);
+      rerender(<OrderForm {...props} pick={P} online />);
+      await waitFor(() => expect(savedOrders()).toBe(0));
+      expect(posts()[1]![2].id).toBe(posts()[0]![2].id);
+    });
+
+    it('un pedido que el servidor nunca acepta no traba a los que están detrás', async () => {
+      localStorage.setItem('central.outbox', JSON.stringify([{ id: 'malo', address: 'A' }, { id: 'bueno', address: 'B' }]));
+      apiMock.mockImplementation(async (m: string, _p: string, b?: { id: string }) => { if (m === 'POST' && b?.id === 'malo') throw new ApiError(500, 'http_500'); return []; });
+      render(<OrderForm {...props} />);
+      await waitFor(() => expect(JSON.parse(localStorage.getItem('central.outbox')!)).toEqual([{ id: 'malo', address: 'A' }]));
     });
 
     it('cantidad 3, Offline en el POST 2: la bandeja tiene sólo los pedidos 2 y 3', async () => {

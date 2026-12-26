@@ -38,7 +38,7 @@ describe('Messages', () => {
     render(<Messages live={liveOf()} />);
     await userEvent.click(await screen.findByRole('button', { name: '▶ Escuchar' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/audio/a1', { headers: { Authorization: 'Bearer t' } });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/audio/a1', expect.objectContaining({ headers: { Authorization: 'Bearer t' } }));
     await waitFor(() => expect(document.querySelector('audio')).toHaveAttribute('src', 'blob:x'));
   });
 

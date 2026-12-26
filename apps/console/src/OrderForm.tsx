@@ -20,6 +20,10 @@ type Quote = { fare: number | null; distanceM: number | null };
 
 const readOutbox = (): Body[] => JSON.parse(localStorage.getItem(OUTBOX) ?? '[]');
 const writeOutbox = (b: Body[]) => localStorage.setItem(OUTBOX, JSON.stringify(b));
+/** Pedidos guardados en esta computadora, todavía sin mandar. */
+export const savedOrders = () => readOutbox().length;
+/** Rechazo definitivo: el pedido está mal y reintentar no sirve. Sin red, 401, 408, 429 o 5xx se conserva. */
+const refused = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status);
 const errText = errorText;
 
 const MAX_QTY = 5;
@@ -82,9 +86,8 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint, o
             await api('POST', '/orders', b);
             setMsg('Pedido cargado');
           } catch (e) {
-            // sólo un rechazo definitivo descarta; Offline, 401, 5xx, 408 y 429 conservan el pedido
-            const s = e instanceof ApiError ? e.status : 0;
-            if (!(s >= 400 && s < 500 && ![401, 408, 429].includes(s))) return;
+            if (e instanceof ApiError && e.status >= 500) continue; // puede ser sólo este: no traba a los de atrás
+            if (!refused(e)) return;
             setMsg(`No se pudo cargar el pedido "${b.address}": ${errText(e)}`);
           }
           writeOutbox(readOutbox().filter((x) => x.id !== b.id));
@@ -157,7 +160,7 @@ export function OrderForm({ pick, onPickRequest, onPickClear, online, onPoint, o
           if (!online) throw new Offline();
           await api('POST', '/orders', bodies[i]);
         } catch (err) {
-          if (!(err instanceof Offline)) return setMsg(`Se cargaron ${i} de ${qty}: ${errText(err)}`);
+          if (refused(err)) return setMsg(`Se cargaron ${i} de ${qty}: ${errText(err)}`);
           writeOutbox([...readOutbox(), ...bodies.slice(i)]);
           setMsg('Sin conexión: se enviará al volver');
           break;

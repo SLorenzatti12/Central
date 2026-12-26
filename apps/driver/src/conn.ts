@@ -25,11 +25,13 @@ export interface ConnOptions {
 }
 
 const OPEN = 1;
+const DEAD_MS = 25_000; // el servidor da señal de vida cada 10 s
 const EPOCH = '1970-01-01T00:00:00.000Z';
 
 export class Conn {
   private sock: WsLike | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private dog: ReturnType<typeof setTimeout> | null = null;
   private delay = 1000;
   private stopped = false;
   // pedidos que el estado del chofer ya conoce (último `me`/oferta); evita leer el estado de React
@@ -47,9 +49,28 @@ export class Conn {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.detach();
+  }
+
+  private detach(): void {
+    if (this.dog) clearTimeout(this.dog);
+    this.dog = null;
     const s = this.sock;
     this.sock = null;
     if (s) { s.onopen = s.onmessage = s.onclose = null; s.close(); }
+  }
+
+  /** La conexión puede morir sin aviso: sin señales por 25 s se da por perdida. */
+  private watch(): void {
+    if (this.dog) clearTimeout(this.dog);
+    this.dog = setTimeout(() => { this.detach(); this.retry(); }, DEAD_MS);
+  }
+
+  private retry(): void {
+    this.o.dispatch({ t: 'conn', conn: 'offline' });
+    if (this.stopped) return;
+    this.timer = setTimeout(() => this.connect(), this.delay);
+    this.delay = Math.min(this.delay * 2, 10_000);
   }
 
   /** Al volver a la app: el socket pudo morir sin avisar. No hace nada si la sesión se abrió en otro teléfono. */
@@ -71,6 +92,7 @@ export class Conn {
     const url = wsUrl(this.o.base, this.o.token);
     const w = this.o.ws ? this.o.ws(url) : (new (globalThis as any).WebSocket(url) as WsLike);
     this.sock = w;
+    this.watch();
     w.onopen = () => {
       if (this.sock !== w) return;
       this.delay = 1000;
@@ -83,23 +105,22 @@ export class Conn {
     };
     w.onmessage = (e) => {
       if (this.sock !== w) return;
+      this.watch();
       let msg: ToDriver;
       try { msg = JSON.parse(String(e.data)); } catch { return; }
       this.onServer(msg);
     };
     w.onclose = (e) => {
       if (this.sock !== w) return;
-      this.sock = null;
+      this.detach();
       if (e.code === 4401 || e.code === 4001) { this.o.onLogout(); return; } // sesión inválida / cerrada
       if (e.code === 4000) { this.stopped = true; this.o.dispatch({ t: 'conn', conn: 'replaced' }); return; }
-      this.o.dispatch({ t: 'conn', conn: 'offline' });
-      if (this.stopped) return;
-      this.timer = setTimeout(() => this.connect(), this.delay);
-      this.delay = Math.min(this.delay * 2, 10_000);
+      this.retry();
     };
   }
 
   private onServer(msg: ToDriver): void {
+    if (msg.t === 'ping') return;
     if (msg.t === 'offer') this.knownOffer = msg.orderId;
     if (msg.t === 'trip_state') {
       if (msg.status === 'finished' || msg.status === 'cancelled') this.knownTrip = null;

@@ -3,11 +3,12 @@ import { ApiError, Offline, login, session } from './api';
 import { Admin, type PickRequest } from './Admin';
 import type { LatLon } from '@central/core';
 import { Alerts } from './Alerts';
+import { Banner } from './Banner';
 import { Finished } from './Finished';
 import { Icon } from './icons';
 import { MapOnly } from './MapOnly';
 import { MapView } from './MapView';
-import { OrderForm } from './OrderForm';
+import { OrderForm, savedOrders } from './OrderForm';
 import { Messages } from './Messages';
 import { Orders } from './Orders';
 import { QueueConfirm } from './QueueConfirm';
@@ -56,7 +57,7 @@ type Tab = 'ops' | 'sanctions' | 'admin';
 const Count = ({ n, urgent }: { n: number; urgent?: boolean }) => (n > 0 ? <b className={urgent ? 'count urgent' : 'count'} aria-hidden="true">{n}</b> : null);
 
 function Console({ dark, onDark }: { dark: boolean; onDark: () => void }) {
-  const { live, status, dispatchLocal } = useLive();
+  const { live, status, since, dispatchLocal } = useLive();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -79,9 +80,7 @@ function Console({ dark, onDark }: { dark: boolean; onDark: () => void }) {
   const requestMapPick: PickRequest = (h) => setMapPick(() => h);
   return (
     <div className="console">
-      {status !== 'online' && (
-        <div className={`banner ${status}`} role="status">{status === 'offline' ? 'Sin conexión — reconectando…' : 'Conectando…'}</div>
-      )}
+      <Banner status={status} since={since} saved={savedOrders()} />
       <Alerts live={live} now={now} onFocus={(p) => { if (mapAway) { mapWin.postMessage({ focus: p }, window.location.origin); mapWin.focus(); } else setFocus({ ...p }); }} />
       <header className="topbar">
         <h1>Central</h1>

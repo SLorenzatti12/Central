@@ -23,6 +23,13 @@ export function errorText(code: string): string {
   return TEXTS[code] ?? 'No se pudo iniciar sesión';
 }
 
+/** Un servidor colgado no contesta nunca. (React Native no asegura AbortSignal.timeout.) */
+async function within10s(f: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 10_000);
+  try { return await f(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(t); }
+}
+
 export async function login(
   base: string,
   username: string,
@@ -32,7 +39,7 @@ export async function login(
 ): Promise<LoginResult> {
   let res: Response;
   try {
-    res = await f(`${base}/auth/driver/login`, {
+    res = await within10s(f, `${base}/auth/driver/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password, ...(vehicleId ? { vehicleId } : {}) }),
@@ -59,7 +66,7 @@ export async function api<T>(
   body?: unknown,
   f: typeof fetch = fetch,
 ): Promise<T> {
-  const res = await f(`${base}${path}`, {
+  const res = await within10s(f, `${base}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,

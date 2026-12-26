@@ -61,3 +61,16 @@ describe('api', () => {
     expect(err).toMatchObject({ status: 401, code: 'unauthorized' });
   });
 });
+
+describe('sin respuesta', () => {
+  it('a los 10 s deja de esperar', async () => {
+    vi.useFakeTimers();
+    const f = ((_u: string, i: RequestInit) => new Promise((_, rej) => { i.signal!.addEventListener('abort', () => rej(new Error('abortado'))); })) as unknown as typeof fetch;
+    const r = expect(api('http://x', 't', 'GET', '/driver/me', undefined, f)).rejects.toThrow('abortado');
+    const l = login('http://x', 'u', 'p', undefined, f);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await r;
+    expect(await l).toEqual({ ok: false, error: 'Sin conexión con la central' });
+    vi.useRealTimers();
+  });
+});

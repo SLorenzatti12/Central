@@ -134,12 +134,28 @@ describe('Conn', () => {
     t.sockets[1]!.drop(1006);
     t.c.resume();
     expect(t.sockets).toHaveLength(3);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(12_000);
     expect(t.sockets).toHaveLength(3); // el reintento viejo quedó cancelado
     t.sockets[2]!.drop(4000);
     t.c.resume();
     t.c.stop(); t.c.resume();
     expect(t.sockets).toHaveLength(3);
+  });
+
+  it('25 s sin recibir nada: offline y reconecta; una señal de vida lo evita y no llega al estado', async () => {
+    const t = setup();
+    t.c.start(); t.sockets[0]!.open(); await flush();
+    await vi.advanceTimersByTimeAsync(20_000);
+    t.sockets[0]!.push({ t: 'ping' });
+    expect(t.actions.some((a) => a.t === 'server')).toBe(false);
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(t.actions.at(-1)).not.toEqual({ t: 'conn', conn: 'offline' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.actions.at(-1)).toEqual({ t: 'conn', conn: 'offline' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(t.sockets).toHaveLength(2);
+    t.c.stop(); await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.sockets).toHaveLength(2); // cerrada a propósito: no vigila más
   });
 
   it('stop cancela el reintento pendiente', async () => {
