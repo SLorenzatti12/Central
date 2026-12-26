@@ -82,15 +82,18 @@ export class SimDriver {
     const url = `${this.o.baseUrl.replace(/^http/, 'ws')}/ws?token=${this.token}`;
     const ws = this.o.wsFactory ? this.o.wsFactory(url) : new (globalThis as unknown as { WebSocket: new (u: string) => WsLike }).WebSocket(url);
     this.ws = ws; this.ready = false;
+    this.watch(ws); // desde el intento: conectar también puede quedar colgado
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.ready = true;
       this.send({ t: 'state', state: this.mode.k === 'idle' ? 'free' : 'busy' }); this.send({ t: 'fix', ...this.pos });
       void this.sync();
     };
     ws.onmessage = e => {
+      if (this.ws !== ws) return;
+      this.watch(ws);
       try {
         const m = JSON.parse(String(e.data)) as ToDriver;
-        if (this.dog || m.t === 'ping') this.watch(ws);
         if (m.t === 'offer') this.onOffer(m.orderId, m.pickup);
         else if (m.t === 'offer_closed' && m.reason !== 'accepted') { this.offered.delete(m.orderId); this.abandon(m.orderId); }
         else if (m.t === 'trip_state' && m.status === 'cancelled') this.abandon(m.orderId);
@@ -118,12 +121,13 @@ export class SimDriver {
 
   /** Como la app al conectar: el viaje en curso es el que dice el servidor. */
   private async sync(): Promise<void> {
+    const ws = this.ws;
     let t: { orderId: string; status: string; pickup: LatLon } | null;
     try {
-      const r = await this.f(`${this.o.baseUrl}/driver/me`, { headers: { authorization: `Bearer ${this.token}` } });
-      if (!r.ok) return;
+      const r = await this.f(`${this.o.baseUrl}/driver/me`, { headers: { authorization: `Bearer ${this.token}` }, signal: AbortSignal.timeout(10_000 / (this.o.clock?.scale ?? 1)) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       t = ((await r.json()) as { trip: typeof t }).trip;
-    } catch { return; } // sin conexión: se repite al reconectar
+    } catch { this.after(3000, () => { if (this.ws === ws && ws) void this.sync(); }); return; } // si la conexión cambió, la nueva ya lo pide
     if (this.stopped) return;
     if (!t) { if (this.mode.k !== 'idle') this.abandon(this.mode.orderId); return; }
     const { orderId, status, pickup } = t;

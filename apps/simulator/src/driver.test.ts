@@ -5,8 +5,10 @@ class FakeWs implements WsLike {
   onopen: (() => void) | null = null; onmessage: ((e: { data: unknown }) => void) | null = null; onclose: (() => void) | null = null;
   sent: Array<Record<string, unknown>> = []; closed = false;
   send(d: string) { this.sent.push(JSON.parse(d)); }
-  close() { this.closed = true; this.onclose?.(); }
-  open() { this.onopen?.(); }
+  private alive?: ReturnType<typeof setInterval>;
+  close() { this.closed = true; this.hang(); this.onclose?.(); }
+  open() { this.alive = setInterval(() => this.push({ t: 'ping' }), 10_000); this.onopen?.(); } // como el servidor
+  hang() { clearInterval(this.alive); }
   push(m: object) { this.onmessage?.({ data: JSON.stringify(m) }); }
   types() { return this.sent.filter(m => m.t !== 'fix').map(m => (m.t === 'trip' ? `trip:${m.step}` : m.t === 'state' ? `state:${m.state}` : m.t)); }
 }
@@ -148,12 +150,14 @@ describe('SimDriver', () => {
     s.d.stop();
   });
 
-  it('desde la primera señal de vida, 25 s de silencio son un corte; vuelve en 10 s o menos', async () => {
+  it('25 s de silencio son un corte, también mientras conecta; vuelve en 10 s o menos', async () => {
     const s = setup({}); const ws = await boot(s);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(s.sockets).toHaveLength(1);
-    ws.push({ t: 'ping' }); await vi.advanceTimersByTimeAsync(35_000);
-    expect(s.sockets).toHaveLength(2);
+    ws.hang(); await vi.advanceTimersByTimeAsync(35_000);
+    expect(s.sockets).toHaveLength(2); // éste nunca llega a abrir
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(s.sockets).toHaveLength(3);
     s.d.stop();
   });
 });

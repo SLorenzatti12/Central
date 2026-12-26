@@ -131,12 +131,17 @@ export class Conn {
   }
 
   private async fetchMe(): Promise<void> {
+    const s = this.sock;
     try {
       const me = await api<{ label: string; trip: Trip | null; sanctionedUntil: string | null }>(
         this.o.base, this.o.token, 'GET', '/driver/me', undefined, this.o.fetchImpl);
       this.knownTrip = me.trip?.orderId ?? null;
       this.o.dispatch({ t: 'me', label: me.label, trip: me.trip, sanctionedUntil: me.sanctionedUntil });
-    } catch (e) { this.apiFailed(e); }
+    } catch (e) {
+      this.apiFailed(e);
+      // sin esto vería LIBRE teniendo un viaje; si la conexión cambió, la nueva ya lo pide
+      setTimeout(() => { if (s && this.sock === s) void this.fetchMe(); }, 3000);
+    }
   }
 
   private async fetchHistory(): Promise<void> {

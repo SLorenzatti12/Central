@@ -69,6 +69,18 @@ describe('serve', () => {
     expect(s.app()).not.toBe(first);
   });
 
+  it('una transacción cortada por la mitad no deja un pedido trabado', async () => {
+    const past = new Date(Date.now() - 60_000);
+    await sql`insert into orders (id, status, address, pickup_lat, pickup_lon, filters, payment, prepaid, channel, driver_id, offer_deadline, ever_manual, created_at, updated_at)
+      values ('o1', 'offered', 'a', -31.4, -62.1, '{}', 'cash', false, 'phone', 'd1', ${past}, false, ${past}, ${past})`;
+    const u = new URL(URL_DB); u.host = `127.0.0.1:${db.port}`;
+    const dead = createDb(u.href);
+    await new Promise<void>(r => { dead.begin(async tx => { await tx`select 1 from orders where id = 'o1' for update`; r(); await new Promise(() => {}); }).catch(() => {}); });
+    db.mode('hang'); await dead.end({ timeout: 0 }); db.mode('ok'); // la base no se entera de que el otro lado murió
+    await start(); await up();
+    await vi.waitFor(async () => expect((await sql`select status from orders where id = 'o1'`)[0]!.status).not.toBe('offered'), { timeout: 8000, interval: 100 });
+  }, 15_000);
+
   it('un teléfono mudo no demora el reinicio', async () => {
     await start(); await up();
     const net1 = await faultProxy(0, Number(new URL(base).port));

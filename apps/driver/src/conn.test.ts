@@ -18,13 +18,14 @@ class FakeWs implements WsLike {
 const dest = { destination: null, dropoff: null, fare: null, prepaid: false };
 const trip = { orderId: 'o1', status: 'assigned', address: 'a', pickup: { lat: 1, lon: 2 }, observation: null, payment: 'cash', scheduledAt: null };
 
-function setup(over: { fix?: { lat: number; lon: number } | null; free?: boolean; last?: string | null } = {}) {
+function setup(over: { fix?: { lat: number; lon: number } | null; free?: boolean; last?: string | null; failMe?: () => boolean } = {}) {
   const sockets: FakeWs[] = [];
   const actions: Action[] = [];
   const urls: string[] = [];
   const onLogout = vi.fn();
   const fetchImpl = (async (url: string) => {
     urls.push(url);
+    if (over.failMe?.()) throw new Error('red');
     const body = url.includes('/driver/me') ? { label: 'Auto 1', trip: null, sanctionedUntil: null } : [];
     return { ok: true, status: 200, json: async () => body } as Response;
   }) as unknown as typeof fetch;
@@ -156,6 +157,23 @@ describe('Conn', () => {
     expect(t.sockets).toHaveLength(2);
     t.c.stop(); await vi.advanceTimersByTimeAsync(60_000);
     expect(t.sockets).toHaveLength(2); // cerrada a propósito: no vigila más
+  });
+
+  it('si falla la consulta del viaje, la repite sin esperar otra reconexión; al cerrar deja de insistir', async () => {
+    let down = true;
+    const t = setup({ failMe: () => down });
+    const me = () => t.urls.filter((u) => u.endsWith('/driver/me')).length;
+    t.c.start(); t.sockets[0]!.open(); await flush();
+    expect(me()).toBe(1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(me()).toBe(2);
+    down = false; await vi.advanceTimersByTimeAsync(3000);
+    expect(t.actions).toContainEqual({ t: 'me', label: 'Auto 1', trip: null, sanctionedUntil: null });
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(me()).toBe(3);
+    down = true; t.sockets[0]!.push({ t: 'trip_state', orderId: 'zz', status: 'assigned', ...dest }); await flush();
+    t.c.stop(); await vi.advanceTimersByTimeAsync(9000);
+    expect(me()).toBe(4);
   });
 
   it('stop cancela el reintento pendiente', async () => {
