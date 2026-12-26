@@ -5,7 +5,17 @@ export class Fleet {
   private labels = new Map<string, string>();
   private plates = new Map<string, string>();
   private q: QueueEntry[] = [];
-  constructor(private getCfg: () => DispatchConfig) {}
+  constructor(private getCfg: () => DispatchConfig, private onQueue: (q: QueueEntry[]) => void = () => {}) {}
+
+  private setQueue(next: QueueEntry[]): boolean {
+    const changed = next.length !== this.q.length; this.q = next;
+    if (changed) this.onQueue(next);
+    return changed;
+  }
+  /** Tras un reinicio: cada chofer recupera su lugar al reconectar. */
+  restoreQueue(q: QueueEntry[]): void { this.q = q; }
+  /** Saca de la fila a los que no volvieron. */
+  dropMissing(): void { this.setQueue(this.q.filter(e => this.moviles.has(e.driverId))); }
 
   connect(driverId: string, vehicleId: string, attrs: { driver: Filter[]; vehicle: Filter[] }, label: string, plate = ''): Movil {
     const prev = this.moviles.get(driverId);
@@ -20,7 +30,7 @@ export class Fleet {
 
   remove(driverId: string): void {
     this.moviles.delete(driverId); this.labels.delete(driverId); this.plates.delete(driverId);
-    this.q = removeFromQueue(this.q, driverId);
+    this.dropFromQueue(driverId);
   }
 
   /** Devuelven true si la fila cambió. */
@@ -36,8 +46,7 @@ export class Fleet {
   }
 
   dropFromQueue(driverId: string): boolean {
-    const next = removeFromQueue(this.q, driverId);
-    const changed = next.length !== this.q.length; this.q = next; return changed;
+    return this.setQueue(removeFromQueue(this.q, driverId));
   }
 
   setPendingOffer(driverId: string, orderId: string | null): void { this.patch(driverId, { pendingOfferOrderId: orderId }); }
@@ -48,7 +57,8 @@ export class Fleet {
   get(driverId: string): Movil | undefined { return this.moviles.get(driverId); }
   label(driverId: string): string { return this.labels.get(driverId) ?? driverId; }
   plate(driverId: string): string { return this.plates.get(driverId) ?? ''; }
-  queue(): QueueEntry[] { return [...this.q]; }
+  /** Sin los que todavía no reconectaron tras un reinicio. */
+  queue(): QueueEntry[] { return this.q.filter(e => this.moviles.has(e.driverId)); }
 
   private patch(driverId: string, p: Partial<Movil>): Movil | undefined {
     const m = this.moviles.get(driverId);
@@ -57,7 +67,6 @@ export class Fleet {
   }
 
   private refreshQueue(m: Movil, pos: LatLon | null, now: Date): boolean {
-    const next = updateQueue(this.q, m.driverId, pos, m.state, this.getCfg().centralZone, now);
-    const changed = next.length !== this.q.length; this.q = next; return changed;
+    return this.setQueue(updateQueue(this.q, m.driverId, pos, m.state, this.getCfg().centralZone, now));
   }
 }

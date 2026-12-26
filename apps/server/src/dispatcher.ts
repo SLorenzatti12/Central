@@ -7,6 +7,7 @@ import { getConfig } from './repos/config.js';
 import { raiseAlert } from './repos/alerts.js';
 import { fixesBetween } from './repos/fixes.js';
 import { StaleOrder, dueScheduled, expiredOffers, getOrder, orderEvents, stalePending, transitionOrder } from './repos/orders.js';
+import { loadQueue } from './repos/queue.js';
 import { activeSanctions, insertSanction, lastAutoSanctionFrom, recordRejection, rejectionsSince } from './repos/sanctions.js';
 
 declare module 'fastify' {
@@ -26,12 +27,19 @@ export interface DispatcherDeps { sql: Sql; fleet: Fleet; hub: Hub; eta: EtaProv
 const SYSTEM = 'system';
 /** Espera de un pendiente antes de pasar a manual (incluye la respuesta de la operadora a queue_confirm). Aparte del plazo del chofer. */
 const STALE_PENDING_MS = 60_000;
+/** Al arrancar no se ofrece nada hasta que los choferes reconecten (reintentan cada 10 s como mucho). */
+const RECONNECT_MS = 15_000;
+/** Quien no volvió en este tiempo pierde su lugar en la fila recuperada. */
+const QUEUE_KEEP_MS = 120_000;
 
 export class Dispatcher {
   // Todo lo que crea ofertas pasa en serie: dos despachos simultáneos nunca eligen el mismo móvil.
   private lock: Promise<unknown> = Promise.resolve();
   private ticking: Promise<void> | null = null;
   private lastView = new Map<string, string>();
+  private holdUntil = 0; // fin de la espera de arranque (ms); 0 = no hubo
+  private held = false; // quedan pendientes por ofrecer al terminar la espera
+  private keepQueueUntil = 0;
 
   constructor(private d: DispatcherDeps) {}
 
@@ -43,6 +51,13 @@ export class Dispatcher {
 
   private warn(msg: string, e?: unknown): void { console.warn(`[dispatcher] ${msg}`, e instanceof Error ? e.message : e ?? ''); }
 
+  /** Arranque del servidor: recupera la fila y espera a los choferes antes de ofrecer. */
+  async resume(): Promise<void> {
+    this.d.fleet.restoreQueue(await loadQueue(this.d.sql));
+    const now = this.d.now().getTime();
+    this.holdUntil = now + RECONNECT_MS; this.held = true; this.keepQueueUntil = now + QUEUE_KEEP_MS;
+  }
+
   dispatch(orderId: string, skipQueue?: Set<string>): Promise<void> {
     return this.serial(() => this.doDispatch(orderId, skipQueue));
   }
@@ -50,6 +65,7 @@ export class Dispatcher {
   private async doDispatch(orderId: string, skipQueue?: Set<string>): Promise<void> {
     const { sql, fleet, hub } = this.d;
     const now = this.d.now();
+    if (now.getTime() < this.holdUntil) return; // lo ofrece el tick al terminar la espera
     const order = await getOrder(sql, orderId);
     if (order?.status !== 'pending') { this.warn(`despacho ignorado: ${orderId} no está pendiente`); return; }
     const cfg = await getConfig(sql);
@@ -156,6 +172,7 @@ export class Dispatcher {
 
   private async rejected(driverId: string, orderId: string, reason: 'rejected' | 'timeout'): Promise<void> {
     this.closeOffer(driverId, orderId, reason);
+    if (reason === 'timeout' && this.d.hub.delivered.get(driverId) !== orderId) return; // no le llegó: no es un rechazo
     await recordRejection(this.d.sql, driverId, orderId, this.d.now());
     await this.maybeAutoSanction(driverId);
   }
@@ -263,10 +280,16 @@ export class Dispatcher {
     await each(async () => dueScheduled(sql, this.d.now(), (await getConfig(sql)).scheduledLeadMin), async o => {
       if (await this.transition(o.id, { type: 'dispatch' }, SYSTEM)) await this.dispatch(o.id);
     });
-    // Pendiente sin movimiento (despacho fallido, queue_confirm sin respuesta, reinicio a mitad): a manual.
-    await each(() => stalePending(sql, new Date(this.d.now().getTime() - STALE_PENDING_MS)), async o => {
+    const t = this.d.now().getTime();
+    if (this.held && t >= this.holdUntil) {
+      this.held = false;
+      await each(() => stalePending(sql, new Date(t + 1)), o => this.dispatch(o.id));
+    }
+    // Pendiente sin movimiento (despacho fallido, queue_confirm sin respuesta): a manual.
+    if (t >= this.holdUntil + STALE_PENDING_MS) await each(() => stalePending(sql, new Date(t - STALE_PENDING_MS)), async o => {
       await this.transition(o.id, { type: 'to_manual', reason: 'no_candidates' }, SYSTEM);
     });
+    if (this.keepQueueUntil && t >= this.keepQueueUntil) { this.keepQueueUntil = 0; fleet.dropMissing(); }
     for (const m of fleet.list()) {
       const v = hub.view(m); const key = `${v.signal}|${v.sanctioned}`;
       if (this.lastView.get(m.driverId) !== key) { this.lastView.set(m.driverId, key); hub.pushMovil(m.driverId); }

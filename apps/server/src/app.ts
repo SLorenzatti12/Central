@@ -12,6 +12,7 @@ import { shiftRoutes } from './routes/shift.js';
 import { alertRoutes } from './routes/alerts.js';
 import { driverRoutes } from './routes/driver.js';
 import { getConfig } from './repos/config.js';
+import { saveQueue } from './repos/queue.js';
 import websocket from '@fastify/websocket';
 import { Fleet } from './fleet.js';
 import { Hub } from './hub.js';
@@ -35,7 +36,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.decorate('deps', { ...deps, config });
   app.decorate('getConfig', () => config.current);
   app.decorateRequest('auth', null);
-  const fleet = new Fleet(() => app.getConfig());
+  // La fila se guarda en cada cambio, en orden; si la base falla, el próximo cambio la guarda entera.
+  let saving = Promise.resolve();
+  const fleet = new Fleet(() => app.getConfig(), q => { saving = saving.then(() => saveQueue(deps.sql, q)).catch(e => app.log.error(e, 'no se pudo guardar la fila')); });
   app.decorate('fleet', fleet);
   const hub = new Hub(app, fleet);
   app.decorate('hub', hub);

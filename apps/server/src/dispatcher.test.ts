@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { LatLon, Order, ToDriver, ToOperator } from '@central/core';
 import { createDb } from './db.js';
@@ -7,6 +7,7 @@ import { buildApp } from './app.js';
 import { insertFix } from './repos/fixes.js';
 import { getConfig, saveConfig } from './repos/config.js';
 import { getOrder, insertOrder } from './repos/orders.js';
+import { loadQueue, saveQueue } from './repos/queue.js';
 import { Conflict, Dispatcher } from './dispatcher.js';
 import { Fleet } from './fleet.js';
 import type { EtaProvider } from './eta.js';
@@ -164,6 +165,7 @@ describe('dispatcher', () => {
     await d.dispatch(o.id);
     now = at(14); await d.runTickOnce();
     expect(await status(o.id)).toBe('offered');
+    app.hub.delivered.set('d1', o.id);
     now = at(2); await d.runTickOnce();
     expect(await status(o.id)).toBe('manual');
     expect(await rejections('d1')).toBe(1);
@@ -253,7 +255,58 @@ describe('dispatcher', () => {
     const fresh = new Dispatcher({ sql, fleet: new Fleet(() => app.getConfig()), hub: app.hub, eta, now: () => now });
     await fresh.runTickOnce();
     expect(await status(o.id)).toBe('manual');
-    expect(await rejections('d1')).toBe(1);
+    expect(await rejections('d1')).toBe(0); // venció con el servidor caído: no es culpa del chofer
+  });
+
+  it('una oferta que no llegó al teléfono vence sin contar como rechazo, aunque la anterior sí haya llegado', async () => {
+    movil('d1', { lat: 0.5, lon: 5 });
+    const o = await order();
+    await d.dispatch(o.id); app.hub.delivered.set('d1', o.id);
+    await d.reply('d1', o.id, false);
+    await d.manualAssign(o.id, 'd1', 'op1');
+    now = at(16); await d.runTickOnce();
+    expect(await status(o.id)).toBe('manual');
+    expect(await rejections('d1')).toBe(1); // sólo el "Rechazar"
+  });
+
+  describe('arranque', () => {
+    const restart = () => { const fleet = new Fleet(() => app.getConfig()); return { fleet, d: new Dispatcher({ sql, fleet, hub: app.hub, eta, now: () => now }) }; };
+    const back = (fleet: Fleet, id: string, pos: LatLon) => { fleet.connect(id, `v${id}`, { driver: [], vehicle: [] }, id); fleet.fix(id, pos, now); };
+
+    it('espera 15 s a que reconecten y después ofrece: primero la prioridad, después el más viejo', async () => {
+      const viejo = await order(); // pendiente de antes del corte
+      now = at(300);
+      const { fleet, d: d2 } = restart();
+      await d2.resume();
+      const nuevo = await order(); now = at(1); const urgente = await order({ priority: true });
+      for (const o of [nuevo, urgente]) await d2.dispatch(o.id);
+      now = at(13); await d2.runTickOnce();
+      for (const o of [viejo, nuevo, urgente]) expect(await status(o.id)).toBe('pending');
+      back(fleet, 'd1', { lat: 0.5, lon: 5 }); back(fleet, 'd2', { lat: 0.4, lon: 5 });
+      now = at(1); await d2.runTickOnce();
+      expect((await getOrder(sql, urgente.id))!).toMatchObject({ status: 'offered', driverId: 'd1' });
+      expect((await getOrder(sql, viejo.id))!).toMatchObject({ status: 'offered', driverId: 'd2' });
+      expect(await status(nuevo.id)).toBe('manual'); // no quedaban móviles
+    });
+
+    it('recupera la fila guardada; a los 2 minutos salen los que no volvieron', async () => {
+      await saveQueue(sql, [{ driverId: 'd1', since: T0 }, { driverId: 'd2', since: T0 }]);
+      const { fleet, d: d2 } = restart();
+      await d2.resume();
+      back(fleet, 'd2', { lat: 0.5, lon: 0.5 });
+      expect(fleet.queue()).toEqual([{ driverId: 'd2', since: T0 }]);
+      now = at(119); await d2.runTickOnce();
+      now = at(2); await d2.runTickOnce();
+      back(fleet, 'd1', { lat: 0.5, lon: 0.5 }); // tarde: perdió el lugar
+      expect(fleet.queue().map(e => e.driverId)).toEqual(['d2', 'd1']);
+    });
+
+    it('la fila se guarda sola cuando cambia', async () => {
+      movil('d1', { lat: 0.5, lon: 0.5 });
+      await vi.waitFor(async () => expect(await loadQueue(sql)).toEqual([{ driverId: 'd1', since: T0 }]));
+      app.fleet.setState('d1', 'busy', now);
+      await vi.waitFor(async () => expect(await loadQueue(sql)).toEqual([]));
+    });
   });
 
   it('stale pending goes manual in tick', async () => {
