@@ -27,10 +27,7 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - **"Sin candidatos" explicado.** Mergeado en el PR #6 (`534914d`).
   - La consola dice por qué no hay candidatos, por ejemplo "2 ocupados, 4 no cumplen los filtros (…)" o "no hay móviles conectados".
   - Lo resuelven `exclusion()` en core y el campo `excluded` en `/orders/:id/candidates`.
-- **Verificado 2026-12-22, en cada rama antes del merge:**
-  - Tests: core 57, server 139, console 105. Typecheck OK.
-  - Pruebas en el navegador: carga de pedido, estética a 1440 y 1024 px, y "sin candidatos" con el simulador.
-  - Sobre `main` después de los merges: core 57, server 139, console 105, driver 57, simulator 11. Typecheck OK.
+- Verificado 2026-12-22: todas las suites, typecheck y navegador, en cada rama y sobre `main`.
 
 ## Hecho — Grupo 3: panel de radio (PR #8, mergeado a `main`)
 - Diseño: `docs/superpowers/specs/2026-12-22-paridad-grupo3-radio-design.md`. Decisiones del usuario: "Hablar" manda audios grabados (no voz en vivo); una llamada es sólo un audio del móvil.
