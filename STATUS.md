@@ -1,6 +1,6 @@
 # STATUS — Central
 
-Actualizado: 2026-12-24 (aviso al salir de la app, probado en el iPhone)
+Actualizado: 2026-12-25 (diseño de resistencia a fallas, a aprobar)
 
 ## Objetivo y alcance
 Reemplazar AirTrack, el sistema de despacho que usa hoy la remisería, que falla seguido. Todavía no hay piloto: todo corre en simulación.
@@ -96,4 +96,4 @@ La meta actual es igualar las funciones de AirTrack que más se usan, en cuatro 
 - El resto de los diferidos está en las descripciones de los PR #2, #3 y #4.
 
 ## Próximo paso
-A definir con el usuario. Los cuatro grupos de AirTrack están completos y no queda nada por probar en el iPhone.
+Que el usuario apruebe el diseño para aguantar fallas: `docs/superpowers/specs/2026-12-25-aguantar-fallas-design.md` (rama `SLorenzatti12/aguantar-fallas`, sólo local). Un ensayo confirmó cuatro problemas: doble viaje al reconectar, fila borrada al reiniciar, rechazos injustos y pedidos sin guardar con la base caída. Después sigue la seguridad de los accesos.
